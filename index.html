@@ -1353,10 +1353,13 @@
                 <button onclick="openEditBatchModal(${b.id})" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
                   ✏️ Edit
                 </button>
+                <button onclick="returnBatchStock(${b.id})" class="px-2 py-1 rounded bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs font-semibold" title="Return remaining or partial stock to supplier">
+                  ↩️ Return
+                </button>
                 <button onclick="salvageExpiredBatch(${b.id})" class="px-2 py-1 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold" title="Write off expired liquid and keep empty bottles">
                   ♻️ Expired
                 </button>
-                <button onclick="deleteBatch(${b.id})" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold" title="Delete batch entry">
+                <button onclick="deleteBatch(${b.id})" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold" title="Remove batch entry">
                   🗑️
                 </button>
               </div>
@@ -1437,33 +1440,124 @@
       await refreshAllData();
     }
 
+    function findLinkedBatchLedger(batch, prodLabel) {
+      const batchTime = new Date(batch.created_at).getTime();
+      return state.ledger.find(l =>
+        l.reason.includes(`[Batch #${batch.id}]`) ||
+        (l.reason === `Restock: ${batch.quantity_bought}x ${prodLabel}` &&
+         Math.abs(new Date(l.created_at).getTime() - batchTime) < 15000)
+      );
+    }
+
     async function deleteBatch(batchId) {
       const batch = state.batches.find(b => b.id === batchId);
       if (!batch) return;
       const prod = state.products.find(p => p.id === batch.product_id);
       const prodLabel = prod ? formatProductLabel(prod) : "Unknown";
-      const batchTime = new Date(batch.created_at).getTime();
+      const linkedLedger = findLinkedBatchLedger(batch, prodLabel);
 
-      // Match by [Batch #ID] tag, with timestamp fallback for batches logged before this update
-      const linkedLedger = state.ledger.find(l =>
-        l.reason.includes(`[Batch #${batchId}]`) ||
-        (l.reason === `Restock: ${batch.quantity_bought}x ${prodLabel}` &&
-         Math.abs(new Date(l.created_at).getTime() - batchTime) < 15000)
-      );
+      const soldCount = Math.max(0, batch.quantity_bought - batch.quantity_remaining);
 
-      const refundNote = linkedLedger
-        ? `\n\nThis will also automatically refund €${Math.abs(parseFloat(linkedLedger.amount)).toFixed(2)} back to your ${linkedLedger.account} balance.`
-        : `\n\n(No payment was deducted from Cash/Paypal/Bank for this batch.)`;
+      // CASE 1: Nothing sold yet -> full rollback (delete batch + delete original ledger entry)
+      if (soldCount === 0) {
+        const refundNote = linkedLedger
+          ? `\n\nThis will also automatically refund €${Math.abs(parseFloat(linkedLedger.amount)).toFixed(2)} back to your ${linkedLedger.account} balance.`
+          : `\n\n(No payment was deducted from Cash/Paypal/Bank for this batch.)`;
 
-      if (!confirm(`Delete this batch of ${prodLabel} (${batch.quantity_remaining} left)?${refundNote}`)) return;
+        if (!confirm(`Delete this untouched batch of ${prodLabel} (${batch.quantity_remaining} units)?${refundNote}`)) return;
 
-      if (linkedLedger) {
-        const { error: ledgerErr } = await db.from("ledger").delete().eq("id", linkedLedger.id);
-        if (ledgerErr) { alert("Error reversing ledger entry: " + ledgerErr.message); return; }
+        if (linkedLedger) {
+          const { error: ledgerErr } = await db.from("ledger").delete().eq("id", linkedLedger.id);
+          if (ledgerErr) { alert("Error reversing ledger entry: " + ledgerErr.message); return; }
+        }
+
+        const { error } = await db.from("batches").delete().eq("id", batchId);
+        if (error) { alert("Error deleting batch: " + error.message); return; }
+        await refreshAllData();
+        return;
       }
 
-      const { error } = await db.from("batches").delete().eq("id", batchId);
-      if (error) { alert("Error deleting batch: " + error.message); return; }
+      // CASE 2: Some units already sold -> only refund the remaining unsold units and close out the batch
+      let refundAmount = 0;
+      if (linkedLedger && batch.quantity_bought > 0) {
+        const effectiveUnitCost = Math.abs(parseFloat(linkedLedger.amount)) / batch.quantity_bought;
+        refundAmount = parseFloat((effectiveUnitCost * batch.quantity_remaining).toFixed(2));
+      }
+
+      const partialNote = linkedLedger
+        ? `\n\n${soldCount} unit(s) were already sold, so ONLY the remaining ${batch.quantity_remaining} unit(s) (€${refundAmount.toFixed(2)}) will be refunded to ${linkedLedger.account}.`
+        : `\n\n(No payment was deducted from Cash/Paypal/Bank for this batch.)`;
+
+      if (!confirm(`Remove the remaining ${batch.quantity_remaining} unit(s) of ${prodLabel} from active stock?${partialNote}`)) return;
+
+      if (linkedLedger && refundAmount > 0) {
+        const { error: ledgerErr } = await db.from("ledger").insert([{
+          account: linkedLedger.account,
+          amount: refundAmount,
+          reason: `Batch Removed / Refunded [Batch #${batch.id}]: ${batch.quantity_remaining}x ${prodLabel}`
+        }]);
+        if (ledgerErr) { alert("Error logging partial refund: " + ledgerErr.message); return; }
+      }
+
+      // Keep batch record intact for the sold units, but set remaining to 0 so it leaves Active Stock
+      const { error } = await db.from("batches").update({
+        quantity_bought: soldCount,
+        quantity_remaining: 0
+      }).eq("id", batchId);
+
+      if (error) { alert("Error closing batch: " + error.message); return; }
+      await refreshAllData();
+    }
+
+    async function returnBatchStock(batchId) {
+      const batch = state.batches.find(b => b.id === batchId);
+      if (!batch) return;
+      const prod = state.products.find(p => p.id === batch.product_id);
+      const prodLabel = prod ? formatProductLabel(prod) : "Unknown";
+      const pfandVal = prod ? (state.pfandRates[prod.pfand_type] || 0) : 0;
+      const linkedLedger = findLinkedBatchLedger(batch, prodLabel);
+
+      const qtyInput = prompt(
+        `Return how many units of ${prodLabel} to supplier? (Max: ${batch.quantity_remaining})`,
+        batch.quantity_remaining
+      );
+      const returnQty = parseInt(qtyInput);
+      if (!returnQty || returnQty <= 0 || returnQty > batch.quantity_remaining) return;
+
+      const unitCost = (linkedLedger && batch.quantity_bought > 0)
+        ? Math.abs(parseFloat(linkedLedger.amount)) / batch.quantity_bought
+        : (parseFloat(batch.buy_unit_price) + pfandVal);
+      const defaultRefund = parseFloat((unitCost * returnQty).toFixed(2));
+
+      const defaultAcc = linkedLedger ? linkedLedger.account : "Cash";
+      const account = prompt(
+        `Refunding €${defaultRefund.toFixed(2)} for ${returnQty}x ${prodLabel}.\nWhich account received the refund? (Cash, Paypal, Bank, or NONE):`,
+        defaultAcc
+      );
+      if (!["Cash", "Paypal", "Bank", "NONE"].includes(account)) return;
+
+      if (account !== "NONE" && defaultRefund > 0) {
+        const { error: ledgerErr } = await db.from("ledger").insert([{
+          account: account,
+          amount: defaultRefund,
+          reason: `Supplier Return [Batch #${batch.id}]: ${returnQty}x ${prodLabel}`
+        }]);
+        if (ledgerErr) { alert("Error logging refund: " + ledgerErr.message); return; }
+      }
+
+      const newRemaining = batch.quantity_remaining - returnQty;
+      const newBought = Math.max(0, batch.quantity_bought - returnQty);
+
+      // If nothing was ever sold and all units are returned, remove the empty batch row cleanly
+      if (newBought === 0 && newRemaining === 0) {
+        await db.from("batches").delete().eq("id", batch.id);
+      } else {
+        await db.from("batches").update({
+          quantity_bought: newBought,
+          quantity_remaining: newRemaining
+        }).eq("id", batch.id);
+      }
+
       await refreshAllData();
     }
 
