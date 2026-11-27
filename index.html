@@ -1573,12 +1573,6 @@
       const newBought = Math.max(0, batch.quantity_bought - returnQty);
 
       if (newBought === 0 && newRemaining === 0) {
-        for (const r of priorRefundLedgers) {
-          await db.from("ledger").delete().eq("id", r.id);
-        }
-        if (origLedger && account !== "NONE") {
-          await db.from("ledger").delete().eq("id", origLedger.id);
-        }
         await db.from("batches").delete().eq("id", batch.id);
       } else {
         await db.from("batches").update({
