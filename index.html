@@ -1396,6 +1396,7 @@
         return;
       }
 
+      const batch = state.batches.find(b => b.id === id);
       const { error } = await db.from("batches").update({
         quantity_remaining,
         expiry_date,
@@ -1404,6 +1405,34 @@
       }).eq("id", id);
 
       if (error) { alert("Error updating batch: " + error.message); return; }
+
+      // Recalculate linked ledger expense if buy_unit_price changed
+      if (batch && Math.abs(buy_unit_price - parseFloat(batch.buy_unit_price)) > 0.0001) {
+        const prod = state.products.find(p => p.id === batch.product_id);
+        const prodLabel = prod ? formatProductLabel(prod) : "Unknown";
+        const pfandVal = prod ? (state.pfandRates[prod.pfand_type] || 0) : 0;
+        const batchTime = new Date(batch.created_at).getTime();
+
+        const linkedLedger = state.ledger.find(l =>
+          l.reason.includes(`[Batch #${id}]`) ||
+          (l.reason === `Restock: ${batch.quantity_bought}x ${prodLabel}` &&
+           Math.abs(new Date(l.created_at).getTime() - batchTime) < 15000)
+        );
+
+        if (linkedLedger) {
+          const newTotalCost = parseFloat((batch.quantity_bought * (buy_unit_price + pfandVal)).toFixed(2));
+          const newLedgerAmount = newTotalCost === 0 ? 0 : -newTotalCost;
+          const { error: ledgerErr } = await db
+            .from("ledger")
+            .update({ amount: newLedgerAmount })
+            .eq("id", linkedLedger.id);
+
+          if (ledgerErr) {
+            alert("Batch saved, but error updating ledger balance: " + ledgerErr.message);
+          }
+        }
+      }
+
       closeEditBatchModal();
       await refreshAllData();
     }
