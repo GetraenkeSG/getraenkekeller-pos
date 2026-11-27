@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Getränkekeller POS</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans pb-16">
+
+  <!-- =========================================================
+       CONFIGURATION: PASTE YOUR SUPABASE CREDENTIALS HERE
+       ========================================================= -->
+  <script>
+    const CONFIG = {
+      SUPABASE_URL: "https://majpjzvunequlcafxqza.supabase.co",
+      SUPABASE_ANON_KEY: "sb_publishable_nSS5joF_E_qVqYjnJb7czg_uEXEqafi"
+    };
+  </script>
+
+  <!-- TOP HEADER: LIVE ACCOUNT BALANCES -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-6xl mx-auto px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="font-bold text-lg tracking-tight">🥤 Getränkekeller</span>
+        <span id="sync-status" class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Live</span>
+      </div>
+      <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold">
+        <div class="bg-slate-800 px-2.5 py-1 rounded border border-slate-700">
+          💵 Cash: <span id="bal-Cash" class="text-emerald-400">€0.00</span>
+        </div>
+        <div class="bg-slate-800 px-2.5 py-1 rounded border border-slate-700">
+          🅿️ Paypal: <span id="bal-Paypal" class="text-sky-400">€0.00</span>
+        </div>
+        <div class="bg-slate-800 px-2.5 py-1 rounded border border-slate-700">
+          🏦 Bank: <span id="bal-Bank" class="text-amber-400">€0.00</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- NAVIGATION TABS -->
+    <nav class="bg-slate-800 border-t border-slate-700">
+      <div class="max-w-6xl mx-auto px-3 flex gap-1">
+        <button onclick="switchTab('register')" id="tab-register" class="tab-btn px-4 py-2 text-sm font-semibold border-b-2 border-emerald-400 text-white">
+          🛒 Register
+        </button>
+        <button onclick="switchTab('inventory')" id="tab-inventory" class="tab-btn px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-white">
+          📦 Stock & Restock
+        </button>
+        <button onclick="switchTab('pfand')" id="tab-pfand" class="tab-btn px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-white">
+          ♻️ Pfand & Ledger
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- SETUP WARNING BANNER (Visible only until keys are pasted) -->
+  <div id="config-warning" class="hidden max-w-6xl mx-auto mt-4 px-3">
+    <div class="bg-amber-100 border-l-4 border-amber-500 text-amber-900 p-4 rounded shadow">
+      <p class="font-bold">Setup Required</p>
+      <p class="text-sm">Open <code>index.html</code> and paste your <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> in the <code>CONFIG</code> section at the top.</p>
+    </div>
+  </div>
+
+  <!-- CAMERA SCANNER MODAL -->
+  <div id="scanner-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-sm w-full p-4 shadow-xl">
+      <div class="flex justify-between items-center mb-2">
+        <h3 id="scanner-title" class="font-bold text-slate-800">📷 Scan Product Barcode</h3>
+        <button onclick="stopScanner()" class="text-slate-500 hover:text-slate-800 font-bold text-lg px-2">✕</button>
+      </div>
+      <div id="qr-reader" class="w-full overflow-hidden rounded-lg bg-black"></div>
+      <p class="text-xs text-slate-500 mt-2 text-center">Point your phone camera at the EAN barcode.</p>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       TAB 1: REGISTER (CHECKOUT, PFAND RETURNS, LOYALTY)
+       ========================================================= -->
+  <main id="view-register" class="max-w-6xl mx-auto px-3 pt-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    
+    <!-- LEFT COLUMN: PRODUCT SELECTION & PFAND RETURN COUNTER -->
+    <section class="lg:col-span-7 space-y-4">
+      
+      <!-- Search & Scan Bar -->
+      <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex gap-2">
+        <input id="product-search" type="text" oninput="renderProductGrid()" placeholder="🔍 Search drink or snack..."
+          class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <button onclick="startScanner('sale')" class="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shrink-0">
+          📷 Scan
+        </button>
+        <button onclick="startScanner('return')" title="Return unopened product back to stock"
+          class="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-3 py-2 rounded-lg text-xs font-semibold shrink-0">
+          ↩️ Return Item
+        </button>
+      </div>
+
+      <!-- Category Filter Pills -->
+      <div id="category-pills" class="flex gap-1.5 overflow-x-auto pb-1 text-xs font-semibold"></div>
+
+      <!-- Product Quick-Tap Grid -->
+      <div id="product-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1"></div>
+
+      <!-- Empty Pfand Return Counter -->
+      <div class="bg-white p-3.5 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex justify-between items-center mb-2.5">
+          <h2 class="font-bold text-sm text-slate-700">♻️ Empty Pfand Returned by Customer</h2>
+          <span class="text-xs text-slate-400">Deducted from bill</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="pfand-return-controls"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: CART, LOYALTY & PAYMENT -->
+    <section class="lg:col-span-5">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 sticky top-28 space-y-3.5">
+        
+        <!-- Order Type & Customer Loyalty -->
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+          <div class="flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
+            <button onclick="setSaleType('Shop')" id="type-Shop" class="px-2.5 py-1 rounded-md bg-white shadow text-slate-900">Shop</button>
+            <button onclick="setSaleType('Private Order')" id="type-Private Order" class="px-2.5 py-1 rounded-md text-slate-500">Private Order</button>
+          </div>
+          <button onclick="quickAddCustomer()" class="text-xs text-emerald-700 font-semibold hover:underline">+ New Customer</button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Customer (Loyalty: 5 Visits = 1 Free Item)</label>
+          <select id="customer-select" onchange="updateCustomerBanner()" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+            <option value="">Walk-in Customer (No Loyalty)</option>
+          </select>
+          <div id="loyalty-banner" class="hidden mt-2 p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-center justify-between">
+            <span><strong>★ 5 Stamps Reached!</strong> Tap <b>🎁 Free</b> on 1 item below.</span>
+          </div>
+        </div>
+
+        <!-- Cart Line Items -->
+        <div class="border-t border-b border-slate-200 py-2 min-h-[140px] max-h-[260px] overflow-y-auto space-y-2" id="cart-items">
+          <p class="text-xs text-slate-400 text-center py-8">Cart is empty. Tap or scan an item.</p>
+        </div>
+
+        <!-- Totals Breakdown -->
+        <div class="space-y-1 text-sm">
+          <div class="flex justify-between text-slate-600">
+            <span>Items Subtotal:</span>
+            <span id="sum-items">€0.00</span>
+          </div>
+          <div class="flex justify-between text-slate-600">
+            <span>Pfand Charged:</span>
+            <span id="sum-pfand-sold">+€0.00</span>
+          </div>
+          <div class="flex justify-between text-emerald-700">
+            <span>Pfand Returned:</span>
+            <span id="sum-pfand-ret">-€0.00</span>
+          </div>
+          <div class="flex justify-between text-lg font-extrabold text-slate-900 pt-2 border-t border-slate-200">
+            <span>NET TOTAL:</span>
+            <span id="sum-net">€0.00</span>
+          </div>
+        </div>
+
+        <!-- Payment Buttons -->
+        <div class="grid grid-cols-3 gap-2 pt-1">
+          <button onclick="completeSale('Cash')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold py-3 rounded-xl text-sm shadow-sm">
+            💵 Cash
+          </button>
+          <button onclick="completeSale('Paypal')" class="bg-sky-600 hover:bg-sky-700 active:scale-95 text-white font-bold py-3 rounded-xl text-sm shadow-sm">
+            🅿️ Paypal
+          </button>
+          <button onclick="completeSale('Bank')" class="bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-bold py-3 rounded-xl text-sm shadow-sm">
+            🏦 Bank
+          </button>
+        </div>
+        <button onclick="clearCart()" class="w-full text-xs text-slate-400 hover:text-rose-600 py-1">Clear Cart</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       TAB 2: STOCK, RESTOCKING & EXPIRY MANAGEMENT
+       ========================================================= -->
+  <main id="view-inventory" class="hidden max-w-6xl mx-auto px-3 pt-4 space-y-6">
+    
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Form 1: Log Restock Batch (Existing Product) -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+        <h2 class="font-bold text-base text-slate-800">📥 Log Batch Restock (Purchase)</h2>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Select Product</label>
+          <select id="restock-product" onchange="prefillSellPrice()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Quantity Bought</label>
+            <input id="restock-qty" type="number" min="1" value="12" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Expiry Date (YYYY-MM)</label>
+            <input id="restock-expiry" type="month" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Buy Unit € (excl. Pfand)</label>
+            <input id="restock-buy" type="number" step="0.01" placeholder="0.85" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Sell Unit € (excl. Pfand)</label>
+            <input id="restock-sell" type="number" step="0.01" placeholder="1.15" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Paid From Account</label>
+            <select id="restock-pay" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+              <option value="Cash">Cash</option>
+              <option value="Paypal">Paypal</option>
+              <option value="Bank">Bank</option>
+              <option value="NONE">Do Not Deduct Balance</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Total Receipt Paid € (optional)</label>
+            <input id="restock-total-override" type="number" step="0.01" placeholder="Auto-calc if empty" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+        </div>
+        <button onclick="submitRestock()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-lg text-sm">
+          Save Batch & Update Stock
+        </button>
+      </div>
+
+      <!-- Form 2: Add New Master Product -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+        <h2 class="font-bold text-base text-slate-800">🆕 Add New Product to Catalog</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Brand (e.g. Mio Mio)</label>
+            <input id="new-brand" type="text" placeholder="Mio Mio" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Product Name *</label>
+            <input id="new-name" type="text" placeholder="Mate Zero" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+            <select id="new-category" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+              <option value="Soft Drink">Soft Drink</option>
+              <option value="AlcBeer">AlcBeer</option>
+              <option value="Beer">Beer</option>
+              <option value="Juice">Juice</option>
+              <option value="Snack">Snack</option>
+              <option value="Crate">Crate</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Unit Size</label>
+            <input id="new-size" type="text" placeholder="0.5 L" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Pfand Type</label>
+            <select id="new-pfand" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+              <option value="None">None (€0.00)</option>
+              <option value="Multi">Multi (€0.08)</option>
+              <option value="Multi Mio/Cola">Multi Mio/Cola (€0.15)</option>
+              <option value="Single">Single (€0.25)</option>
+              <option value="Crate">Crate (€1.50)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Default Sell € (excl. Pfand)</label>
+            <input id="new-price" type="number" step="0.01" placeholder="1.05" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Barcode (Optional)</label>
+            <div class="flex gap-1">
+              <input id="new-barcode" type="text" placeholder="Scan or type" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm" />
+              <button onclick="startScanner('new_product')" type="button" class="px-2.5 bg-slate-200 rounded-lg text-sm">📷</button>
+            </div>
+          </div>
+        </div>
+        <button onclick="submitNewProduct()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg text-sm">
+          Create Product
+        </button>
+      </div>
+    </div>
+
+    <!-- Active Batches Table (Sorted by Expiry Date FIFO) -->
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="font-bold text-base text-slate-800">📋 Active Stock Batches (Sorted by Earliest Expiry)</h2>
+        <span class="text-xs text-slate-500">Oldest batch sells automatically first</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 text-xs text-slate-500 uppercase">
+              <th class="py-2 px-2">Product</th>
+              <th class="py-2 px-2">Expiry</th>
+              <th class="py-2 px-2">Remaining</th>
+              <th class="py-2 px-2">Buy €</th>
+              <th class="py-2 px-2">Sell € (+Pfand)</th>
+              <th class="py-2 px-2 text-right">Expiry Action</th>
+            </tr>
+          </thead>
+          <tbody id="batches-table-body" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       TAB 3: PFAND POOL, EXPENSES & RECENT LEDGER
+       ========================================================= -->
+  <main id="view-pfand" class="hidden max-w-6xl mx-auto px-3 pt-4 space-y-6">
+    
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Empty Pfand Storage Pool -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+        <div class="flex justify-between items-center">
+          <h2 class="font-bold text-base text-slate-800">♻️ Empty Pfand in Shop (To Redeem)</h2>
+          <span id="pfand-pool-total" class="text-sm font-bold text-emerald-700">€0.00</span>
+        </div>
+        <div id="pfand-pool-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Log Shop Expense / Manual Ledger Entry -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+        <h2 class="font-bold text-base text-slate-800">🧾 Log Expense / Balance Adjustment</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Account</label>
+            <select id="exp-account" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+              <option value="Cash">Cash</option>
+              <option value="Paypal">Paypal</option>
+              <option value="Bank">Bank</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Type</label>
+            <select id="exp-sign" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+              <option value="-1">Expense / Money Out (-)</option>
+              <option value="1">Deposit / Money In (+)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Amount €</label>
+            <input id="exp-amount" type="number" step="0.01" placeholder="15.50" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Reason</label>
+            <input id="exp-reason" type="text" placeholder="e.g. Cleaning supplies" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+        </div>
+        <button onclick="submitManualLedger()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-lg text-sm">
+          Record Entry
+        </button>
+      </div>
+    </div>
+
+    <!-- Recent Ledger History -->
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+      <h2 class="font-bold text-base text-slate-800 mb-3">📜 Recent Ledger Activity (Last 25 Entries)</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 text-xs text-slate-500 uppercase">
+              <th class="py-2 px-2">Date</th>
+              <th class="py-2 px-2">Account</th>
+              <th class="py-2 px-2">Reason</th>
+              <th class="py-2 px-2 text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody id="ledger-table-body" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       APPLICATION LOGIC
+       ========================================================= -->
+  <script>
+    let db = null;
+    let state = {
+      products: [],
+      batches: [],
+      pfandRates: {},
+      pfandStock: [],
+      customers: [],
+      ledger: [],
+      selectedCategory: "All",
+      saleType: "Shop",
+      cart: [], // { batchId, productId, label, unitPrice, pfandUnit, qty, isFree }
+      pfandReturns: { "Single": 0, "Multi": 0, "Multi Mio/Cola": 0, "Crate": 0 }
+    };
+
+    let html5QrCode = null;
+    let scanMode = "sale";
+
+    // INITIALIZE
+    window.addEventListener("DOMContentLoaded", async () => {
+      if (CONFIG.SUPABASE_URL.includes("YOUR_SUPABASE")) {
+        document.getElementById("config-warning").classList.remove("hidden");
+        return;
+      }
+      db = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+      await refreshAllData();
+    });
+
+    async function refreshAllData() {
+      setSyncStatus("Syncing...", "amber");
+      const [ratesRes, stockRes, prodRes, batchRes, custRes, ledgerRes] = await Promise.all([
+        db.from("pfand_rates").select("*"),
+        db.from("pfand_stock").select("*"),
+        db.from("products").select("*").order("brand", { ascending: true }),
+        db.from("batches").select("*").order("expiry_date", { ascending: true }),
+        db.from("customers").select("*").order("name", { ascending: true }),
+        db.from("ledger").select("*").order("created_at", { ascending: false })
+      ]);
+
+      state.pfandRates = {};
+      (ratesRes.data || []).forEach(r => state.pfandRates[r.type] = parseFloat(r.value));
+      state.pfandStock = stockRes.data || [];
+      state.products = prodRes.data || [];
+      state.batches = batchRes.data || [];
+      state.customers = custRes.data || [];
+      state.ledger = ledgerRes.data || [];
+
+      renderBalances();
+      renderCategories();
+      renderProductGrid();
+      renderPfandReturnControls();
+      renderCustomers();
+      renderRestockDropdown();
+      renderBatchesTable();
+      renderPfandPool();
+      renderLedgerTable();
+      setSyncStatus("Live", "emerald");
+    }
+
+    function setSyncStatus(text, color) {
+      const el = document.getElementById("sync-status");
+      el.textContent = text;
+      el.className = `text-xs px-2 py-0.5 rounded-full bg-${color}-500/20 text-${color}-300`;
+    }
+
+    function switchTab(tab) {
+      ["register", "inventory", "pfand"].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        btn.className = t === tab
+          ? "tab-btn px-4 py-2 text-sm font-semibold border-b-2 border-emerald-400 text-white"
+          : "tab-btn px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-white";
+      });
+    }
+
+    // LIVE DRAWER BALANCES
+    function renderBalances() {
+      const totals = { Cash: 0, Paypal: 0, Bank: 0 };
+      state.ledger.forEach(entry => {
+        if (totals[entry.account] !== undefined) {
+          totals[entry.account] += parseFloat(entry.amount);
+        }
+      });
+      ["Cash", "Paypal", "Bank"].forEach(acc => {
+        document.getElementById(`bal-${acc}`).textContent = `€${totals[acc].toFixed(2)}`;
+      });
+    }
+
+    // PRODUCT GRID & CATEGORIES
+    function renderCategories() {
+      const cats = ["All", ...new Set(state.products.map(p => p.category))];
+      document.getElementById("category-pills").innerHTML = cats.map(c => `
+        <button onclick="selectCategory('${c}')" class="px-3 py-1 rounded-full border shrink-0 ${
+          state.selectedCategory === c
+            ? "bg-slate-900 text-white border-slate-900"
+            : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50"
+        }">${c}</button>
+      `).join("");
+    }
+
+    function selectCategory(cat) {
+      state.selectedCategory = cat;
+      renderCategories();
+      renderProductGrid();
+    }
+
+    function getProductActiveBatches(productId) {
+      return state.batches
+        .filter(b => b.product_id === productId && b.quantity_remaining > 0 && !b.is_spoiled)
+        .sort((a, b) => a.expiry_date.localeCompare(b.expiry_date));
+    }
+
+    function formatProductLabel(p) {
+      return [p.brand, p.name, p.unit_size].filter(Boolean).join(" - ");
+    }
+
+    function renderProductGrid() {
+      const q = document.getElementById("product-search").value.toLowerCase().trim();
+      const filtered = state.products.filter(p => {
+        const matchCat = state.selectedCategory === "All" || p.category === state.selectedCategory;
+        const label = formatProductLabel(p).toLowerCase();
+        const matchText = !q || label.includes(q) || (p.barcode && p.barcode.includes(q));
+        return matchCat && matchText;
+      });
+
+      document.getElementById("product-grid").innerHTML = filtered.map(p => {
+        const activeBatches = getProductActiveBatches(p.id);
+        const totalStock = activeBatches.reduce((sum, b) => sum + b.quantity_remaining, 0);
+        const nextBatch = activeBatches[0];
+        const pfandVal = state.pfandRates[p.pfand_type] || 0;
+        const displayPrice = nextBatch ? (parseFloat(nextBatch.sell_unit_price) + pfandVal) : (parseFloat(p.default_sell_price) + pfandVal);
+        const outOfStock = totalStock <= 0;
+
+        return `
+          <button onclick="addProductToCart(${p.id})" ${outOfStock ? "disabled" : ""}
+            class="text-left p-3 rounded-xl border transition flex flex-col justify-between ${
+              outOfStock
+                ? "bg-slate-100 border-slate-200 opacity-50 cursor-not-allowed"
+                : "bg-white border-slate-200 hover:border-emerald-500 hover:shadow-sm active:scale-95"
+            }">
+            <div>
+              <div class="text-[11px] font-semibold text-slate-400">${p.brand || p.category}</div>
+              <div class="font-bold text-sm text-slate-800 leading-snug">${p.name}</div>
+              <div class="text-xs text-slate-500">${p.unit_size || ""}</div>
+            </div>
+            <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
+              <span class="font-extrabold text-sm text-emerald-700">€${displayPrice.toFixed(2)}</span>
+              <span class="text-[11px] px-1.5 py-0.5 rounded ${
+                totalStock > 3 ? "bg-slate-100 text-slate-600" : totalStock > 0 ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-700"
+              }">${totalStock} left</span>
+            </div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    // CART & FIFO BATCH ALLOCATION
+    function addProductToCart(productId) {
+      const product = state.products.find(p => p.id === productId);
+      if (!product) return;
+
+      const activeBatches = getProductActiveBatches(productId);
+      let chosenBatch = null;
+
+      for (const batch of activeBatches) {
+        const alreadyInCart = state.cart
+          .filter(item => item.batchId === batch.id)
+          .reduce((sum, item) => sum + item.qty, 0);
+        if (batch.quantity_remaining > alreadyInCart) {
+          chosenBatch = batch;
+          break;
+        }
+      }
+
+      if (!chosenBatch) {
+        alert("No more remaining stock available for this product.");
+        return;
+      }
+
+      const pfandUnit = state.pfandRates[product.pfand_type] || 0;
+      const existingLine = state.cart.find(item => item.batchId === chosenBatch.id && !item.isFree);
+
+      if (existingLine) {
+        existingLine.qty += 1;
+      } else {
+        state.cart.push({
+          batchId: chosenBatch.id,
+          productId: product.id,
+          label: `${formatProductLabel(product)} (${chosenBatch.expiry_date})`,
+          unitPrice: parseFloat(chosenBatch.sell_unit_price),
+          pfandUnit: pfandUnit,
+          qty: 1,
+          isFree: false
+        });
+      }
+      renderCart();
+    }
+
+    function toggleFreeReward(index) {
+      const item = state.cart[index];
+      if (!item) return;
+
+      if (item.isFree) {
+        item.isFree = false;
+      } else {
+        // Ensure only 1 single unit across the cart is marked free
+        state.cart.forEach(c => c.isFree = false);
+        if (item.qty > 1) {
+          item.qty -= 1;
+          state.cart.push({ ...item, qty: 1, isFree: true });
+        } else {
+          item.isFree = true;
+        }
+      }
+      renderCart();
+    }
+
+    function removeCartItem(index) {
+      state.cart.splice(index, 1);
+      renderCart();
+    }
+
+    function clearCart() {
+      state.cart = [];
+      state.pfandReturns = { "Single": 0, "Multi": 0, "Multi Mio/Cola": 0, "Crate": 0 };
+      renderPfandReturnControls();
+      renderCart();
+    }
+
+    // PFAND RETURN STEPPERS
+    function renderPfandReturnControls() {
+      const types = ["Single", "Multi", "Multi Mio/Cola", "Crate"];
+      document.getElementById("pfand-return-controls").innerHTML = types.map(t => `
+        <div class="border border-slate-200 rounded-lg p-2 flex flex-col items-center bg-slate-50">
+          <span class="text-xs font-bold text-slate-700">${t}</span>
+          <span class="text-[11px] text-slate-500 mb-1.5">€${(state.pfandRates[t] || 0).toFixed(2)}</span>
+          <div class="flex items-center gap-2">
+            <button onclick="adjustPfandReturn('${t}', -1)" class="w-7 h-7 rounded bg-white border border-slate-300 font-bold text-slate-700">-</button>
+            <span class="font-bold text-sm w-5 text-center">${state.pfandReturns[t]}</span>
+            <button onclick="adjustPfandReturn('${t}', 1)" class="w-7 h-7 rounded bg-emerald-600 text-white font-bold">+</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function adjustPfandReturn(type, delta) {
+      state.pfandReturns[type] = Math.max(0, state.pfandReturns[type] + delta);
+      renderPfandReturnControls();
+      renderCart();
+    }
+
+    // CUSTOMER LOYALTY
+    function renderCustomers() {
+      const sel = document.getElementById("customer-select");
+      const currentVal = sel.value;
+      sel.innerHTML = `<option value="">Walk-in Customer (No Loyalty)</option>` +
+        state.customers.map(c => `<option value="${c.id}">${c.name} (${c.visit_count}/5 stamps)</option>`).join("");
+      sel.value = currentVal;
+      updateCustomerBanner();
+    }
+
+    function updateCustomerBanner() {
+      const custId = parseInt(document.getElementById("customer-select").value);
+      const cust = state.customers.find(c => c.id === custId);
+      const eligible = cust && cust.visit_count >= 5;
+      document.getElementById("loyalty-banner").classList.toggle("hidden", !eligible);
+      renderCart();
+    }
+
+    async function quickAddCustomer() {
+      const name = prompt("Enter new customer name:");
+      if (!name || !name.trim()) return;
+      const { data, error } = await db.from("customers").insert([{ name: name.trim(), visit_count: 0 }]).select();
+      if (error) { alert(error.message); return; }
+      await refreshAllData();
+      if (data && data[0]) {
+        document.getElementById("customer-select").value = data[0].id;
+        updateCustomerBanner();
+      }
+    }
+
+    function setSaleType(type) {
+      state.saleType = type;
+      ["Shop", "Private Order"].forEach(t => {
+        document.getElementById(`type-${t}`).className = t === type
+          ? "px-2.5 py-1 rounded-md bg-white shadow text-slate-900"
+          : "px-2.5 py-1 rounded-md text-slate-500";
+      });
+    }
+
+    function renderCart() {
+      const custId = parseInt(document.getElementById("customer-select").value);
+      const cust = state.customers.find(c => c.id === custId);
+      const loyaltyEligible = cust && cust.visit_count >= 5;
+
+      const cartEl = document.getElementById("cart-items");
+      if (state.cart.length === 0) {
+        cartEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-8">Cart is empty. Tap or scan an item.</p>`;
+      } else {
+        cartEl.innerHTML = state.cart.map((item, idx) => {
+          const lineItemPrice = item.isFree ? 0 : item.unitPrice * item.qty;
+          const linePfandPrice = item.isFree ? 0 : item.pfandUnit * item.qty;
+          return `
+            <div class="flex items-center justify-between gap-2 p-2 rounded-lg ${item.isFree ? "bg-amber-50 border border-amber-300" : "bg-slate-50"}">
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold text-slate-800 truncate">${item.qty}x ${item.label}</div>
+                <div class="text-[11px] text-slate-500">
+                  ${item.isFree ? "🎁 FREE LOYALTY REWARD (€0.00)" : `Item €${lineItemPrice.toFixed(2)} + Pfand €${linePfandPrice.toFixed(2)}`}
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                ${loyaltyEligible ? `
+                  <button onclick="toggleFreeReward(${idx})" class="px-2 py-1 rounded text-[11px] font-bold ${
+                    item.isFree ? "bg-amber-500 text-white" : "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                  }">🎁 Free</button>
+                ` : ""}
+                <button onclick="removeCartItem(${idx})" class="text-slate-400 hover:text-rose-600 px-1.5 font-bold">✕</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      let itemsTotal = 0;
+      let pfandSold = 0;
+      state.cart.forEach(item => {
+        if (!item.isFree) {
+          itemsTotal += item.unitPrice * item.qty;
+          pfandSold += item.pfandUnit * item.qty;
+        }
+      });
+
+      let pfandRefunded = 0;
+      Object.entries(state.pfandReturns).forEach(([type, qty]) => {
+        pfandRefunded += qty * (state.pfandRates[type] || 0);
+      });
+
+      const netTotal = itemsTotal + pfandSold - pfandRefunded;
+
+      document.getElementById("sum-items").textContent = `€${itemsTotal.toFixed(2)}`;
+      document.getElementById("sum-pfand-sold").textContent = `+€${pfandSold.toFixed(2)}`;
+      document.getElementById("sum-pfand-ret").textContent = `-€${pfandRefunded.toFixed(2)}`;
+      document.getElementById("sum-net").textContent = `€${netTotal.toFixed(2)}`;
+    }
+
+    // COMPLETE CHECKOUT
+    async function completeSale(paymentMethod) {
+      const hasReturnedPfand = Object.values(state.pfandReturns).some(q => q > 0);
+      if (state.cart.length === 0 && !hasReturnedPfand) {
+        alert("Nothing in cart or Pfand returns to process.");
+        return;
+      }
+
+      setSyncStatus("Saving...", "amber");
+      let itemsTotal = 0;
+      let pfandSold = 0;
+      let freeItemUsed = false;
+
+      state.cart.forEach(item => {
+        if (item.isFree) {
+          freeItemUsed = true;
+        } else {
+          itemsTotal += item.unitPrice * item.qty;
+          pfandSold += item.pfandUnit * item.qty;
+        }
+      });
+
+      let pfandRefunded = 0;
+      Object.entries(state.pfandReturns).forEach(([type, qty]) => {
+        pfandRefunded += qty * (state.pfandRates[type] || 0);
+      });
+
+      const netTotal = parseFloat((itemsTotal + pfandSold - pfandRefunded).toFixed(2));
+      const custId = parseInt(document.getElementById("customer-select").value) || null;
+
+      // 1. Insert Sale Record
+      const { data: saleData, error: saleErr } = await db.from("sales").insert([{
+        customer_id: custId,
+        payment_method: paymentMethod,
+        sale_type: state.saleType,
+        items_total: itemsTotal.toFixed(2),
+        pfand_sold_total: pfandSold.toFixed(2),
+        pfand_refunded_total: pfandRefunded.toFixed(2),
+        net_total: netTotal.toFixed(2),
+        details: { items: state.cart, pfand_returns: state.pfandReturns }
+      }]).select();
+
+      if (saleErr) { alert("Error saving sale: " + saleErr.message); return; }
+      const saleId = saleData[0].id;
+
+      // 2. Decrement Batch Stock
+      for (const item of state.cart) {
+        const batch = state.batches.find(b => b.id === item.batchId);
+        if (batch) {
+          const newRem = Math.max(0, batch.quantity_remaining - item.qty);
+          await db.from("batches").update({ quantity_remaining: newRem }).eq("id", batch.id);
+        }
+      }
+
+      // 3. Increment Physical Empty Pfand Pool
+      for (const [type, qty] of Object.entries(state.pfandReturns)) {
+        if (qty > 0) {
+          const current = state.pfandStock.find(s => s.type === type);
+          const newQty = (current ? current.quantity : 0) + qty;
+          await db.from("pfand_stock").update({ quantity: newQty }).eq("type", type);
+        }
+      }
+
+      // 4. Write Ledger Entry (if netTotal != 0)
+      if (netTotal !== 0) {
+        const reason = state.cart.length === 0 ? `Pfand Return #${saleId}` : `${state.saleType} #${saleId}`;
+        await db.from("ledger").insert([{
+          account: paymentMethod,
+          amount: netTotal,
+          reason: reason,
+          reference_sale_id: saleId
+        }]);
+      }
+
+      // 5. Update Customer Loyalty (1 stamp per visit with purchase; resets at 5 when reward used)
+      if (custId && state.cart.length > 0) {
+        const cust = state.customers.find(c => c.id === custId);
+        if (cust) {
+          const nextCount = freeItemUsed ? 0 : (cust.visit_count + 1);
+          await db.from("customers").update({ visit_count: nextCount }).eq("id", custId);
+        }
+      }
+
+      clearCart();
+      document.getElementById("customer-select").value = "";
+      await refreshAllData();
+    }
+
+    // CAMERA BARCODE SCANNER
+    async function startScanner(mode) {
+      scanMode = mode;
+      const titles = {
+        sale: "📷 Scan Product to Sell",
+        return: "↩️ Scan Unopened Product to Restock",
+        new_product: "📷 Scan Barcode for New Product"
+      };
+      document.getElementById("scanner-title").textContent = titles[mode] || "Scan Barcode";
+      document.getElementById("scanner-modal").classList.remove("hidden");
+
+      html5QrCode = new Html5Qrcode("qr-reader");
+      try {
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 140 } },
+          async (decodedText) => {
+            if (navigator.vibrate) navigator.vibrate(80);
+            await stopScanner();
+            handleScannedBarcode(decodedText);
+          }
+        );
+      } catch (err) {
+        alert("Camera error: " + err);
+        await stopScanner();
+      }
+    }
+
+    async function stopScanner() {
+      document.getElementById("scanner-modal").classList.add("hidden");
+      if (html5QrCode) {
+        try { await html5QrCode.stop(); } catch (_) {}
+        html5QrCode = null;
+      }
+    }
+
+    async function handleScannedBarcode(code) {
+      if (scanMode === "new_product") {
+        document.getElementById("new-barcode").value = code;
+        return;
+      }
+
+      const product = state.products.find(p => p.barcode === code);
+      if (!product) {
+        alert(`Barcode "${code}" not found in catalog. Add it under Stock & Restock first.`);
+        return;
+      }
+
+      if (scanMode === "sale") {
+        addProductToCart(product.id);
+      } else if (scanMode === "return") {
+        await processUnopenedProductReturn(product);
+      }
+    }
+
+    async function processUnopenedProductReturn(product) {
+      const batches = state.batches.filter(b => b.product_id === product.id && !b.is_spoiled);
+      if (batches.length === 0) {
+        alert("No active batch found to return this product into.");
+        return;
+      }
+      const targetBatch = batches[batches.length - 1];
+      const pfandVal = state.pfandRates[product.pfand_type] || 0;
+      const refundTotal = parseFloat((parseFloat(targetBatch.sell_unit_price) + pfandVal).toFixed(2));
+
+      const account = prompt(
+        `Return 1x ${formatProductLabel(product)} to inventory and refund €${refundTotal.toFixed(2)}?\nType payment method (Cash, Paypal, or Bank):`,
+        "Cash"
+      );
+      if (!["Cash", "Paypal", "Bank"].includes(account)) return;
+
+      await db.from("batches").update({ quantity_remaining: targetBatch.quantity_remaining + 1 }).eq("id", targetBatch.id);
+      await db.from("ledger").insert([{
+        account: account,
+        amount: -refundTotal,
+        reason: `Product Return: ${formatProductLabel(product)}`
+      }]);
+      await refreshAllData();
+      alert("Product added back to stock and refund logged.");
+    }
+
+    // INVENTORY & RESTOCKING
+    function renderRestockDropdown() {
+      const sel = document.getElementById("restock-product");
+      sel.innerHTML = state.products.map(p => `<option value="${p.id}">${formatProductLabel(p)}</option>`).join("");
+      prefillSellPrice();
+    }
+
+    function prefillSellPrice() {
+      const prodId = parseInt(document.getElementById("restock-product").value);
+      const prod = state.products.find(p => p.id === prodId);
+      if (prod) {
+        document.getElementById("restock-sell").value = parseFloat(prod.default_sell_price).toFixed(2);
+      }
+    }
+
+    async function submitNewProduct() {
+      const brand = document.getElementById("new-brand").value.trim();
+      const name = document.getElementById("new-name").value.trim();
+      const category = document.getElementById("new-category").value;
+      const unit_size = document.getElementById("new-size").value.trim();
+      const pfand_type = document.getElementById("new-pfand").value;
+      const default_sell_price = parseFloat(document.getElementById("new-price").value) || 0;
+      const barcode = document.getElementById("new-barcode").value.trim() || null;
+
+      if (!name) { alert("Product Name is required."); return; }
+
+      const { error } = await db.from("products").insert([{
+        brand, name, category, unit_size, pfand_type, default_sell_price, barcode
+      }]);
+      if (error) { alert("Error: " + error.message); return; }
+
+      ["new-brand", "new-name", "new-size", "new-price", "new-barcode"].forEach(id => document.getElementById(id).value = "");
+      await refreshAllData();
+      alert("Product added to catalog!");
+    }
+
+    async function submitRestock() {
+      const product_id = parseInt(document.getElementById("restock-product").value);
+      const qty = parseInt(document.getElementById("restock-qty").value);
+      const expiry_date = document.getElementById("restock-expiry").value || "2099-12";
+      const buy_unit_price = parseFloat(document.getElementById("restock-buy").value) || 0;
+      const sell_unit_price = parseFloat(document.getElementById("restock-sell").value) || 0;
+      const payAccount = document.getElementById("restock-pay").value;
+      const overrideTotal = parseFloat(document.getElementById("restock-total-override").value);
+
+      if (!product_id || !qty || qty <= 0) { alert("Select a product and valid quantity."); return; }
+
+      const prod = state.products.find(p => p.id === product_id);
+      const pfandVal = prod ? (state.pfandRates[prod.pfand_type] || 0) : 0;
+
+      const { error } = await db.from("batches").insert([{
+        product_id,
+        expiry_date,
+        buy_unit_price,
+        sell_unit_price,
+        quantity_bought: qty,
+        quantity_remaining: qty
+      }]);
+      if (error) { alert("Error: " + error.message); return; }
+
+      // Update product's default sell price to latest
+      await db.from("products").update({ default_sell_price: sell_unit_price }).eq("id", product_id);
+
+      // Deduct purchase cost from ledger if paid from an account
+      if (payAccount !== "NONE") {
+        const totalCost = !isNaN(overrideTotal) ? overrideTotal : parseFloat((qty * (buy_unit_price + pfandVal)).toFixed(2));
+        if (totalCost > 0) {
+          await db.from("ledger").insert([{
+            account: payAccount,
+            amount: -totalCost,
+            reason: `Restock: ${qty}x ${formatProductLabel(prod)}`
+          }]);
+        }
+      }
+
+      document.getElementById("restock-total-override").value = "";
+      await refreshAllData();
+      alert("Restock logged!");
+    }
+
+    function renderBatchesTable() {
+      const active = state.batches.filter(b => b.quantity_remaining > 0 && !b.is_spoiled);
+      const currentMonth = new Date().toISOString().slice(0, 7);
+
+      document.getElementById("batches-table-body").innerHTML = active.map(b => {
+        const prod = state.products.find(p => p.id === b.product_id);
+        const pfandVal = prod ? (state.pfandRates[prod.pfand_type] || 0) : 0;
+        const isExpired = b.expiry_date <= currentMonth;
+
+        return `
+          <tr class="${isExpired ? "bg-rose-50" : ""}">
+            <td class="py-2 px-2 font-medium">${prod ? formatProductLabel(prod) : "Unknown"}</td>
+            <td class="py-2 px-2 font-semibold ${isExpired ? "text-rose-600" : ""}">${b.expiry_date}</td>
+            <td class="py-2 px-2 font-bold">${b.quantity_remaining} / ${b.quantity_bought}</td>
+            <td class="py-2 px-2 text-slate-500">€${parseFloat(b.buy_unit_price).toFixed(2)}</td>
+            <td class="py-2 px-2 font-semibold">€${parseFloat(b.sell_unit_price).toFixed(2)} <span class="text-xs text-slate-400">(+€${pfandVal.toFixed(2)})</span></td>
+            <td class="py-2 px-2 text-right">
+              <button onclick="salvageExpiredBatch(${b.id})" class="px-2.5 py-1 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold">
+                ♻️ Expired: Keep Pfand
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function salvageExpiredBatch(batchId) {
+      const batch = state.batches.find(b => b.id === batchId);
+      if (!batch) return;
+      const prod = state.products.find(p => p.id === batch.product_id);
+      if (!confirm(`Mark ${batch.quantity_remaining}x ${formatProductLabel(prod)} as expired?\nDrink stock becomes 0, and empty bottles move to your Pfand pool.`)) return;
+
+      await db.from("batches").update({ quantity_remaining: 0, is_spoiled: true }).eq("id", batchId);
+
+      if (prod && prod.pfand_type !== "None") {
+        const current = state.pfandStock.find(s => s.type === prod.pfand_type);
+        const newQty = (current ? current.quantity : 0) + batch.quantity_remaining;
+        await db.from("pfand_stock").update({ quantity: newQty }).eq("type", prod.pfand_type);
+      }
+      await refreshAllData();
+    }
+
+    // PFAND POOL & MANUAL LEDGER
+    function renderPfandPool() {
+      let grandTotal = 0;
+      const rows = state.pfandStock.filter(s => s.type !== "None").map(s => {
+        const rate = state.pfandRates[s.type] || 0;
+        const val = s.quantity * rate;
+        grandTotal += val;
+        return `
+          <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+            <div>
+              <div class="font-bold text-sm text-slate-800">${s.type} <span class="text-xs font-normal text-slate-500">(€${rate.toFixed(2)} each)</span></div>
+              <div class="text-xs text-slate-600">${s.quantity} empties = <strong>€${val.toFixed(2)}</strong></div>
+            </div>
+            ${s.quantity > 0 ? `
+              <button onclick="redeemPfandPool('${s.type}', ${s.quantity}, ${val})" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold">
+                Redeem All
+              </button>
+            ` : `<span class="text-xs text-slate-400">Empty</span>`}
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("pfand-pool-list").innerHTML = rows;
+      document.getElementById("pfand-pool-total").textContent = `Total Value: €${grandTotal.toFixed(2)}`;
+    }
+
+    async function redeemPfandPool(type, qty, totalVal) {
+      const account = prompt(`Redeem ${qty}x ${type} empties for €${totalVal.toFixed(2)}?\nEnter account receiving refund (Cash, Paypal, or Bank):`, "Cash");
+      if (!["Cash", "Paypal", "Bank"].includes(account)) return;
+
+      await db.from("pfand_stock").update({ quantity: 0 }).eq("type", type);
+      await db.from("ledger").insert([{
+        account: account,
+        amount: parseFloat(totalVal.toFixed(2)),
+        reason: `Pfand Redeemed: ${qty}x ${type}`
+      }]);
+      await refreshAllData();
+    }
+
+    async function submitManualLedger() {
+      const account = document.getElementById("exp-account").value;
+      const sign = parseInt(document.getElementById("exp-sign").value);
+      const rawAmt = parseFloat(document.getElementById("exp-amount").value);
+      const reason = document.getElementById("exp-reason").value.trim();
+
+      if (!rawAmt || rawAmt <= 0 || !reason) {
+        alert("Enter a positive amount and a reason.");
+        return;
+      }
+
+      await db.from("ledger").insert([{
+        account: account,
+        amount: parseFloat((rawAmt * sign).toFixed(2)),
+        reason: reason
+      }]);
+
+      document.getElementById("exp-amount").value = "";
+      document.getElementById("exp-reason").value = "";
+      await refreshAllData();
+    }
+
+    function renderLedgerTable() {
+      document.getElementById("ledger-table-body").innerHTML = state.ledger.slice(0, 25).map(l => {
+        const amt = parseFloat(l.amount);
+        const dateStr = new Date(l.created_at).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+        return `
+          <tr>
+            <td class="py-2 px-2 text-xs text-slate-500">${dateStr}</td>
+            <td class="py-2 px-2 font-semibold text-xs">${l.account}</td>
+            <td class="py-2 px-2 text-sm">${l.reason}</td>
+            <td class="py-2 px-2 text-right font-bold ${amt >= 0 ? "text-emerald-600" : "text-rose-600"}">
+              ${amt >= 0 ? "+" : ""}€${amt.toFixed(2)}
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+  </script>
+</body>
+</html>
