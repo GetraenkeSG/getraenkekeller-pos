@@ -1296,25 +1296,28 @@
       const prod = state.products.find(p => p.id === product_id);
       const pfandVal = prod ? (state.pfandRates[prod.pfand_type] || 0) : 0;
 
-      const { error } = await db.from("batches").insert([{
+      const { data: batchData, error } = await db.from("batches").insert([{
         product_id,
         expiry_date,
         buy_unit_price,
         sell_unit_price,
         quantity_bought: qty,
         quantity_remaining: qty
-      }]);
+      }]).select();
       if (error) { alert("Error: " + error.message); return; }
+
+      const batchId = batchData && batchData[0] ? batchData[0].id : null;
 
       await db.from("products").update({ default_sell_price: sell_unit_price }).eq("id", product_id);
 
       if (payAccount !== "NONE") {
         const totalCost = !isNaN(overrideTotal) ? overrideTotal : parseFloat((qty * (buy_unit_price + pfandVal)).toFixed(2));
         if (totalCost > 0) {
+          const batchTag = batchId ? ` [Batch #${batchId}]` : "";
           await db.from("ledger").insert([{
             account: payAccount,
             amount: -totalCost,
-            reason: `Restock: ${qty}x ${formatProductLabel(prod)}`
+            reason: `Restock${batchTag}: ${qty}x ${formatProductLabel(prod)}`
           }]);
         }
       }
@@ -1409,7 +1412,26 @@
       const batch = state.batches.find(b => b.id === batchId);
       if (!batch) return;
       const prod = state.products.find(p => p.id === batch.product_id);
-      if (!confirm(`Delete this batch of ${formatProductLabel(prod)} (${batch.quantity_remaining} left)?\n\nNote: If you deducted money from Cash/Paypal/Bank when restocking this batch, record a manual adjustment under Pfand & Ledger.`)) return;
+      const prodLabel = prod ? formatProductLabel(prod) : "Unknown";
+      const batchTime = new Date(batch.created_at).getTime();
+
+      // Match by [Batch #ID] tag, with timestamp fallback for batches logged before this update
+      const linkedLedger = state.ledger.find(l =>
+        l.reason.includes(`[Batch #${batchId}]`) ||
+        (l.reason === `Restock: ${batch.quantity_bought}x ${prodLabel}` &&
+         Math.abs(new Date(l.created_at).getTime() - batchTime) < 15000)
+      );
+
+      const refundNote = linkedLedger
+        ? `\n\nThis will also automatically refund €${Math.abs(parseFloat(linkedLedger.amount)).toFixed(2)} back to your ${linkedLedger.account} balance.`
+        : `\n\n(No payment was deducted from Cash/Paypal/Bank for this batch.)`;
+
+      if (!confirm(`Delete this batch of ${prodLabel} (${batch.quantity_remaining} left)?${refundNote}`)) return;
+
+      if (linkedLedger) {
+        const { error: ledgerErr } = await db.from("ledger").delete().eq("id", linkedLedger.id);
+        if (ledgerErr) { alert("Error reversing ledger entry: " + ledgerErr.message); return; }
+      }
 
       const { error } = await db.from("batches").delete().eq("id", batchId);
       if (error) { alert("Error deleting batch: " + error.message); return; }
