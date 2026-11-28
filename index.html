@@ -1,14 +1,53 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Getränkekeller POS</title>
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#020617" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    html.dark { color-scheme: dark; }
+    html.dark body, html.dark .bg-slate-100 { background-color: #020617 !important; color: #f1f5f9 !important; }
+    html.dark .bg-white { background-color: #0f172a !important; }
+    html.dark .bg-slate-50 { background-color: #1e293b !important; }
+    html.dark .bg-slate-200 { background-color: #334155 !important; color: #f1f5f9 !important; }
+    html.dark #type-Shop.bg-white,
+    html.dark [id="type-Private Order"].bg-white,
+    html.dark #hist-filter-All.bg-white,
+    html.dark #hist-filter-Shop.bg-white,
+    html.dark [id="hist-filter-Private Order"].bg-white { background-color: #1e293b !important; color: #ffffff !important; }
+    html.dark button.bg-slate-100 { background-color: #1e293b !important; color: #e2e8f0 !important; }
+    html.dark button.bg-slate-100:hover { background-color: #334155 !important; }
+    html.dark .text-slate-900 { color: #f8fafc !important; }
+    html.dark .text-slate-800 { color: #f1f5f9 !important; }
+    html.dark .text-slate-700 { color: #e2e8f0 !important; }
+    html.dark .text-slate-600 { color: #cbd5e1 !important; }
+    html.dark .text-slate-500 { color: #94a3b8 !important; }
+    html.dark .text-emerald-700, html.dark .text-emerald-600 { color: #34d399 !important; }
+    html.dark .text-rose-700, html.dark .text-rose-600 { color: #fb7185 !important; }
+    html.dark .border-slate-100, html.dark .border-slate-200 { border-color: #1e293b !important; }
+    html.dark .border-slate-300 { border-color: #334155 !important; }
+    html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #1e293b !important; }
+    html.dark input, html.dark select { background-color: #020617 !important; color: #f1f5f9 !important; border-color: #334155 !important; }
+    html.dark input::placeholder { color: #64748b !important; }
+    html.dark .bg-amber-50 { background-color: rgba(120, 53, 15, 0.35) !important; }
+    html.dark .bg-amber-100 { background-color: rgba(120, 53, 15, 0.5) !important; }
+    html.dark .text-amber-900, html.dark .text-amber-800 { color: #fcd34d !important; }
+    html.dark .border-amber-300 { border-color: rgba(217, 119, 6, 0.5) !important; }
+    html.dark .bg-rose-50 { background-color: rgba(136, 19, 55, 0.3) !important; }
+    html.dark .bg-rose-100 { background-color: rgba(136, 19, 55, 0.45) !important; }
+    html.dark .border-rose-200 { border-color: rgba(225, 29, 72, 0.45) !important; }
+    html.dark .bg-emerald-100 { background-color: rgba(6, 78, 59, 0.5) !important; }
+    html.dark .text-emerald-800 { color: #6ee7b7 !important; }
+    html.dark .bg-sky-100 { background-color: rgba(12, 74, 110, 0.5) !important; }
+    html.dark .text-sky-900, html.dark .text-sky-800 { color: #7dd3fc !important; }
+    html.dark .bg-purple-100 { background-color: rgba(88, 28, 135, 0.5) !important; }
+    html.dark .text-purple-800 { color: #d8b4fe !important; }
+  </style>
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans pb-16">
 
@@ -22,28 +61,49 @@
     };
   </script>
 
-  <!-- TOP HEADER: LIVE ACCOUNT BALANCES -->
-  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+  <!-- TOP HEADER -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md border-b border-slate-800">
     <div class="max-w-6xl mx-auto px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
         <span class="font-bold text-lg tracking-tight">🥤 Getränkekeller</span>
         <span id="sync-status" class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Live</span>
+        <span id="role-badge" class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-semibold">
+          🛍️ Customer Menu
+        </span>
+        <button id="theme-toggle-btn" type="button" onclick="toggleTheme()"
+          class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold transition">
+          ☀️ Light
+        </button>
       </div>
-      <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold">
-        <div class="bg-slate-800 px-2.5 py-1 rounded border border-slate-700">
-          💵 Cash: <span id="bal-Cash" class="text-emerald-400">€0.00</span>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- LIVE ACCOUNT BALANCES (Visible ONLY to Cashier & Personnel) -->
+        <div id="header-balances" class="hidden flex items-center gap-2 text-xs sm:text-sm font-semibold">
+          <div class="bg-slate-800 px-2.5 py-1 rounded border border-slate-700">
+            💵 Cash: <span id="bal-Cash" class="text-emerald-400">€0.00</span>
+          </div>
+          <div class="bg-slate-800 px-2.5 py-1 rounded border border-slate-700">
+            🅿️ Paypal: <span id="bal-Paypal" class="text-sky-400">€0.00</span>
+          </div>
+          <div class="bg-slate-800 px-2.5 py-1 rounded border border-slate-700">
+            🏦 Bank: <span id="bal-Bank" class="text-amber-400">€0.00</span>
+          </div>
         </div>
-        <div class="bg-slate-800 px-2.5 py-1 rounded border border-slate-700">
-          🅿️ Paypal: <span id="bal-Paypal" class="text-sky-400">€0.00</span>
-        </div>
-        <div class="bg-slate-800 px-2.5 py-1 rounded border border-slate-700">
-          🏦 Bank: <span id="bal-Bank" class="text-amber-400">€0.00</span>
-        </div>
+
+        <!-- STAFF LOGIN / LOCK BUTTON -->
+        <button id="btn-open-login" onclick="openLoginModal()"
+          class="text-xs px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-sm">
+          🔑 Staff Login
+        </button>
+        <button id="btn-logout" onclick="logoutStaff()"
+          class="hidden text-xs px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold shadow-sm">
+          🔒 Lock
+        </button>
       </div>
     </div>
 
-    <!-- NAVIGATION TABS -->
-    <nav class="bg-slate-800 border-t border-slate-700 overflow-x-auto whitespace-nowrap">
+    <!-- NAVIGATION TABS (Visible ONLY to Cashier & Personnel) -->
+    <nav id="staff-nav" class="hidden bg-slate-800 border-t border-slate-700 overflow-x-auto whitespace-nowrap">
       <div class="max-w-6xl mx-auto px-3 flex gap-1">
         <button onclick="switchTab('register')" id="tab-register" class="tab-btn px-3.5 py-2 text-sm font-semibold border-b-2 border-emerald-400 text-white shrink-0">
           🛒 Register
@@ -61,11 +121,38 @@
     </nav>
   </header>
 
-  <!-- SETUP WARNING BANNER (Visible only until keys are pasted) -->
+  <!-- SETUP WARNING BANNER -->
   <div id="config-warning" class="hidden max-w-6xl mx-auto mt-4 px-3">
     <div class="bg-amber-100 border-l-4 border-amber-500 text-amber-900 p-4 rounded shadow">
       <p class="font-bold">Setup Required</p>
       <p class="text-sm">Open <code>index.html</code> and paste your <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> in the <code>CONFIG</code> section at the top.</p>
+    </div>
+  </div>
+
+  <!-- STAFF / CASHIER PASSCODE LOGIN MODAL -->
+  <div id="login-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-3.5">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+        <h3 class="font-bold text-slate-800">🔑 Staff & Cashier Access</h3>
+        <button onclick="closeLoginModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+      </div>
+      <p class="text-xs text-slate-500">Enter the <strong>Cashier</strong> passcode for full register access, or the <strong>Personnel</strong> passcode to view stock and account balances.</p>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Access Passcode</label>
+        <div class="flex gap-1.5">
+          <input id="staff-passcode" type="password" placeholder="Enter passcode..."
+            onkeydown="if(event.key==='Enter') submitStaffLogin()"
+            class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <button type="button" onclick="togglePasscodeVisibility()" class="px-3 py-2 rounded-lg bg-slate-200 text-xs font-semibold">👁️</button>
+        </div>
+      </div>
+      <p id="login-error" class="hidden text-xs font-semibold text-rose-600"></p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeLoginModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600">Cancel</button>
+        <button id="btn-submit-login" onclick="submitStaffLogin()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
+          Unlock
+        </button>
+      </div>
     </div>
   </div>
 
@@ -183,14 +270,35 @@
   </div>
 
   <!-- =========================================================
-       TAB 1: REGISTER (CHECKOUT, PFAND RETURNS, LOYALTY)
+       PUBLIC VIEW: CUSTOMER MENU & LIVE STOCK BOARD
        ========================================================= -->
-  <main id="view-register" class="max-w-6xl mx-auto px-3 pt-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+  <main id="view-menu" class="max-w-6xl mx-auto px-3 pt-4 space-y-4">
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="font-extrabold text-lg text-slate-900">🥤 Drinks & Snacks Menu</h1>
+        <p class="text-xs text-slate-500">Live availability & prices (all prices shown include Pfand deposit).</p>
+      </div>
+      <div class="flex items-center gap-2 w-full sm:w-auto">
+        <input id="menu-search" type="text" oninput="renderCustomerMenu()" placeholder="🔍 Search drinks or snacks..."
+          class="flex-1 sm:w-64 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-600 shrink-0 cursor-pointer">
+          <input id="menu-in-stock-only" type="checkbox" onchange="renderCustomerMenu()" class="rounded" />
+          In stock only
+        </label>
+      </div>
+    </div>
+
+    <div id="menu-category-pills" class="flex gap-1.5 overflow-x-auto pb-1 text-xs font-semibold"></div>
+    <div id="menu-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+  </main>
+
+  <!-- =========================================================
+       TAB 1: REGISTER (CASHIER ONLY)
+       ========================================================= -->
+  <main id="view-register" class="hidden max-w-6xl mx-auto px-3 pt-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
     
     <!-- LEFT COLUMN: PRODUCT SELECTION & PFAND RETURN COUNTER -->
     <section class="lg:col-span-7 space-y-4">
-      
-      <!-- Search & Scan Bar -->
       <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex gap-2">
         <input id="product-search" type="text" oninput="renderProductGrid()" placeholder="🔍 Search drink or snack..."
           class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
@@ -203,13 +311,9 @@
         </button>
       </div>
 
-      <!-- Category Filter Pills -->
       <div id="category-pills" class="flex gap-1.5 overflow-x-auto pb-1 text-xs font-semibold"></div>
-
-      <!-- Product Quick-Tap Grid -->
       <div id="product-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1"></div>
 
-      <!-- Empty Pfand Return Counter -->
       <div class="bg-white p-3.5 rounded-xl shadow-sm border border-slate-200">
         <div class="flex justify-between items-center mb-2.5">
           <h2 class="font-bold text-sm text-slate-700">♻️ Empty Pfand Returned by Customer</h2>
@@ -222,8 +326,6 @@
     <!-- RIGHT COLUMN: CART, LOYALTY & PAYMENT -->
     <section class="lg:col-span-5">
       <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 sticky top-28 space-y-3.5">
-        
-        <!-- Order Type & Customer Loyalty -->
         <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
           <div class="flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
             <button onclick="setSaleType('Shop')" id="type-Shop" class="px-2.5 py-1 rounded-md bg-white shadow text-slate-900">Shop</button>
@@ -242,12 +344,10 @@
           </div>
         </div>
 
-        <!-- Cart Line Items -->
         <div class="border-t border-b border-slate-200 py-2 min-h-[140px] max-h-[260px] overflow-y-auto space-y-2" id="cart-items">
           <p class="text-xs text-slate-400 text-center py-8">Cart is empty. Tap or scan an item.</p>
         </div>
 
-        <!-- Totals Breakdown -->
         <div class="space-y-1 text-sm">
           <div class="flex justify-between text-slate-600">
             <span>Items Subtotal:</span>
@@ -267,7 +367,6 @@
           </div>
         </div>
 
-        <!-- Payment Buttons -->
         <div class="grid grid-cols-3 gap-2 pt-1">
           <button onclick="completeSale('Cash')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold py-3 rounded-xl text-sm shadow-sm">
             💵 Cash
@@ -285,7 +384,7 @@
   </main>
 
   <!-- =========================================================
-       TAB 2: SALES HISTORY & RECEIPT UNDO
+       TAB 2: SALES HISTORY & RECEIPT UNDO (CASHIER ONLY)
        ========================================================= -->
   <main id="view-history" class="hidden max-w-6xl mx-auto px-3 pt-4 space-y-4">
     <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
@@ -312,8 +411,8 @@
        ========================================================= -->
   <main id="view-inventory" class="hidden max-w-6xl mx-auto px-3 pt-4 space-y-6">
     
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <!-- Form 1: Log Restock Batch (Existing Product) -->
+    <!-- CASHIER-ONLY RESTOCK & ADD PRODUCT FORMS -->
+    <div id="cashier-stock-forms" class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
         <h2 class="font-bold text-base text-slate-800">📥 Log Batch Restock (Purchase)</h2>
         <div>
@@ -360,7 +459,6 @@
         </button>
       </div>
 
-      <!-- Form 2: Add New Master Product -->
       <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
         <h2 class="font-bold text-base text-slate-800">🆕 Add New Product to Catalog</h2>
         <div class="grid grid-cols-2 gap-2">
@@ -419,12 +517,12 @@
       </div>
     </div>
 
-    <!-- Active Batches Table (Sorted by Expiry Date FIFO) -->
+    <!-- Active Batches Table -->
     <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
       <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
         <div>
           <h2 class="font-bold text-base text-slate-800">📋 Active Stock Batches (Sorted by Earliest Expiry)</h2>
-          <p class="text-xs text-slate-500">Edit quantities, prices, or expiry dates directly, or salvage expired Pfand.</p>
+          <p id="batches-subtitle" class="text-xs text-slate-500">Edit quantities, prices, or expiry dates directly, or return/salvage stock.</p>
         </div>
       </div>
       <div class="overflow-x-auto">
@@ -436,7 +534,7 @@
               <th class="py-2 px-2">Remaining</th>
               <th class="py-2 px-2">Buy €</th>
               <th class="py-2 px-2">Sell € (+Pfand)</th>
-              <th class="py-2 px-2 text-right">Actions</th>
+              <th class="py-2 px-2 text-right cashier-only-col">Actions</th>
             </tr>
           </thead>
           <tbody id="batches-table-body" class="divide-y divide-slate-100"></tbody>
@@ -444,12 +542,12 @@
       </div>
     </div>
 
-    <!-- Master Product Catalog Table (Edit / Delete Products) -->
+    <!-- Master Product Catalog Table -->
     <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
       <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
         <div>
           <h2 class="font-bold text-base text-slate-800">📚 Master Product Catalog</h2>
-          <p class="text-xs text-slate-500">Fix typos, update default prices, or attach barcodes to existing products.</p>
+          <p class="text-xs text-slate-500">All defined drinks and snacks in the shop.</p>
         </div>
         <input id="catalog-search" type="text" oninput="renderProductsCatalogTable()" placeholder="🔍 Filter catalog..."
           class="px-3 py-1.5 border border-slate-300 rounded-lg text-xs w-48 sm:w-64" />
@@ -463,7 +561,7 @@
               <th class="py-2 px-2">Pfand</th>
               <th class="py-2 px-2">Default Sell €</th>
               <th class="py-2 px-2">Barcode</th>
-              <th class="py-2 px-2 text-right">Actions</th>
+              <th class="py-2 px-2 text-right cashier-only-col">Actions</th>
             </tr>
           </thead>
           <tbody id="products-catalog-body" class="divide-y divide-slate-100"></tbody>
@@ -476,8 +574,7 @@
        TAB 4: PFAND POOL, EXPENSES & RECENT LEDGER
        ========================================================= -->
   <main id="view-pfand" class="hidden max-w-6xl mx-auto px-3 pt-4 space-y-6">
-    
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div id="pfand-top-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <!-- Empty Pfand Storage Pool -->
       <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
         <div class="flex justify-between items-center">
@@ -487,8 +584,8 @@
         <div id="pfand-pool-list" class="space-y-2"></div>
       </div>
 
-      <!-- Log Shop Expense / Manual Ledger Entry -->
-      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+      <!-- Log Shop Expense / Manual Ledger Entry (CASHIER ONLY) -->
+      <div id="cashier-expense-form" class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
         <h2 class="font-bold text-base text-slate-800">🧾 Log Expense / Balance Adjustment</h2>
         <div class="grid grid-cols-2 gap-2">
           <div>
@@ -546,8 +643,13 @@
        APPLICATION LOGIC
        ========================================================= -->
   <script>
+    const CASHIER_EMAIL = "cashier@getraenkekeller.local";
+    const PERSONNEL_EMAIL = "personnel@getraenkekeller.local";
+
     let db = null;
     let state = {
+      role: "customer", // 'customer' | 'personnel' | 'cashier'
+      publicMenu: [],
       products: [],
       batches: [],
       pfandRates: {},
@@ -556,6 +658,7 @@
       ledger: [],
       sales: [],
       selectedCategory: "All",
+      menuCategory: "All",
       historyFilter: "All",
       saleType: "Shop",
       cart: [],
@@ -565,18 +668,199 @@
     let html5QrCode = null;
     let scanMode = "sale";
 
+    // THEME TOGGLE (DARK / LIGHT)
+    function applyTheme(isDark) {
+      document.documentElement.classList.toggle("dark", isDark);
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", isDark ? "#020617" : "#0f172a");
+      const btn = document.getElementById("theme-toggle-btn");
+      if (btn) btn.textContent = isDark ? "☀️ Light" : "🌙 Dark";
+      try { localStorage.setItem("gk_theme", isDark ? "dark" : "light"); } catch (_) {}
+    }
+
+    function toggleTheme() {
+      applyTheme(!document.documentElement.classList.contains("dark"));
+    }
+
     // INITIALIZE
     window.addEventListener("DOMContentLoaded", async () => {
+      let savedTheme = "dark";
+      try { savedTheme = localStorage.getItem("gk_theme") || "dark"; } catch (_) {}
+      applyTheme(savedTheme === "dark");
+
       if (CONFIG.SUPABASE_URL.includes("YOUR_SUPABASE")) {
         document.getElementById("config-warning").classList.remove("hidden");
         return;
       }
+
       db = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+
+      const { data: { session } } = await db.auth.getSession();
+      applyRoleFromSession(session);
       await refreshAllData();
     });
 
+    function applyRoleFromSession(session) {
+      const email = session?.user?.email || "";
+      if (email === CASHIER_EMAIL) {
+        state.role = "cashier";
+      } else if (email === PERSONNEL_EMAIL) {
+        state.role = "personnel";
+      } else {
+        state.role = "customer";
+      }
+
+      const isCashier = state.role === "cashier";
+      const isPersonnel = state.role === "personnel";
+      const isStaff = isCashier || isPersonnel;
+
+      // Header role badge & auth buttons
+      const badge = document.getElementById("role-badge");
+      if (isCashier) {
+        badge.textContent = "🔓 Cashier (Full Access)";
+        badge.className = "text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-600/40 font-semibold";
+      } else if (isPersonnel) {
+        badge.textContent = "👁️ Personnel (Read-Only)";
+        badge.className = "text-xs px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-600/40 font-semibold";
+      } else {
+        badge.textContent = "🛍️ Customer Menu";
+        badge.className = "text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-semibold";
+      }
+
+      document.getElementById("header-balances").classList.toggle("hidden", !isStaff);
+      document.getElementById("btn-open-login").classList.toggle("hidden", isStaff);
+      document.getElementById("btn-logout").classList.toggle("hidden", !isStaff);
+      document.getElementById("staff-nav").classList.toggle("hidden", !isStaff);
+
+      // Show/Hide tabs by role
+      document.getElementById("tab-register").classList.toggle("hidden", !isCashier);
+      document.getElementById("tab-history").classList.toggle("hidden", !isCashier);
+
+      // Cashier-only forms & columns inside Stock and Pfand tabs
+      document.getElementById("cashier-stock-forms").classList.toggle("hidden", !isCashier);
+      document.getElementById("cashier-expense-form").classList.toggle("hidden", !isCashier);
+      document.getElementById("pfand-top-grid").className = isCashier
+        ? "grid grid-cols-1 md:grid-cols-2 gap-4"
+        : "grid grid-cols-1 gap-4";
+      document.querySelectorAll(".cashier-only-col").forEach(el => el.classList.toggle("hidden", !isCashier));
+      document.getElementById("batches-subtitle").textContent = isCashier
+        ? "Edit quantities, prices, or expiry dates directly, or return/salvage stock."
+        : "Read-only view of active stock batches and expiry dates.";
+
+      // Default landing view per role
+      if (state.role === "customer") {
+        ["view-register", "view-history", "view-inventory", "view-pfand"].forEach(v => document.getElementById(v).classList.add("hidden"));
+        document.getElementById("view-menu").classList.remove("hidden");
+      } else if (state.role === "personnel") {
+        document.getElementById("view-menu").classList.add("hidden");
+        switchTab("inventory");
+      } else {
+        document.getElementById("view-menu").classList.add("hidden");
+        switchTab("register");
+      }
+    }
+
+    // PASSCODE LOGIN / LOGOUT
+    function openLoginModal() {
+      document.getElementById("login-error").classList.add("hidden");
+      document.getElementById("staff-passcode").value = "";
+      document.getElementById("staff-passcode").type = "password";
+      document.getElementById("login-modal").classList.remove("hidden");
+      setTimeout(() => document.getElementById("staff-passcode").focus(), 50);
+    }
+
+    function closeLoginModal() {
+      document.getElementById("login-modal").classList.add("hidden");
+    }
+
+    function togglePasscodeVisibility() {
+      const inp = document.getElementById("staff-passcode");
+      inp.type = inp.type === "password" ? "text" : "password";
+    }
+
+    async function submitStaffLogin() {
+      const passcode = document.getElementById("staff-passcode").value;
+      const errEl = document.getElementById("login-error");
+      const btn = document.getElementById("btn-submit-login");
+
+      if (!passcode) {
+        errEl.textContent = "Please enter an access passcode.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Checking...";
+      errEl.classList.add("hidden");
+
+      // 1. Try Cashier passcode
+      let res = await db.auth.signInWithPassword({ email: CASHIER_EMAIL, password: passcode });
+
+      // 2. If not Cashier, try Personnel passcode
+      if (res.error) {
+        res = await db.auth.signInWithPassword({ email: PERSONNEL_EMAIL, password: passcode });
+      }
+
+      btn.disabled = false;
+      btn.textContent = "Unlock";
+
+      if (res.error || !res.data?.session) {
+        errEl.textContent = "Invalid passcode. Please try again.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      closeLoginModal();
+      applyRoleFromSession(res.data.session);
+      await refreshAllData();
+    }
+
+    async function logoutStaff() {
+      clearCart();
+      await db.auth.signOut();
+      applyRoleFromSession(null);
+      await refreshAllData();
+    }
+
+    // DATA LOADING PER ROLE
     async function refreshAllData() {
       setSyncStatus("Syncing...", "amber");
+
+      if (state.role === "customer") {
+        const { data } = await db.from("public_menu").select("*").order("brand", { ascending: true });
+        state.publicMenu = data || [];
+        renderCustomerMenuCategories();
+        renderCustomerMenu();
+        setSyncStatus("Live", "emerald");
+        return;
+      }
+
+      if (state.role === "personnel") {
+        const [ratesRes, stockRes, prodRes, batchRes, ledgerRes] = await Promise.all([
+          db.from("pfand_rates").select("*"),
+          db.from("pfand_stock").select("*"),
+          db.from("products").select("*").order("brand", { ascending: true }),
+          db.from("batches").select("*").order("expiry_date", { ascending: true }),
+          db.from("ledger").select("*").order("created_at", { ascending: false })
+        ]);
+
+        state.pfandRates = {};
+        (ratesRes.data || []).forEach(r => state.pfandRates[r.type] = parseFloat(r.value));
+        state.pfandStock = stockRes.data || [];
+        state.products = prodRes.data || [];
+        state.batches = batchRes.data || [];
+        state.ledger = ledgerRes.data || [];
+
+        renderBalances();
+        renderBatchesTable();
+        renderProductsCatalogTable();
+        renderPfandPool();
+        renderLedgerTable();
+        setSyncStatus("Live", "emerald");
+        return;
+      }
+
+      // Cashier: full operational dataset
       const [ratesRes, stockRes, prodRes, batchRes, custRes, ledgerRes, salesRes] = await Promise.all([
         db.from("pfand_rates").select("*"),
         db.from("pfand_stock").select("*"),
@@ -626,6 +910,71 @@
       });
     }
 
+    // PUBLIC CUSTOMER MENU RENDERING
+    function renderCustomerMenuCategories() {
+      const cats = ["All", ...new Set(state.publicMenu.map(p => p.category))];
+      document.getElementById("menu-category-pills").innerHTML = cats.map(c => `
+        <button onclick="selectMenuCategory('${c}')" class="px-3 py-1 rounded-full border shrink-0 ${
+          state.menuCategory === c
+            ? "bg-emerald-600 text-white border-emerald-600"
+            : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50"
+        }">${c}</button>
+      `).join("");
+    }
+
+    function selectMenuCategory(cat) {
+      state.menuCategory = cat;
+      renderCustomerMenuCategories();
+      renderCustomerMenu();
+    }
+
+    function renderCustomerMenu() {
+      const q = (document.getElementById("menu-search")?.value || "").toLowerCase().trim();
+      const inStockOnly = document.getElementById("menu-in-stock-only")?.checked || false;
+
+      const filtered = state.publicMenu.filter(p => {
+        const matchCat = state.menuCategory === "All" || p.category === state.menuCategory;
+        const label = [p.brand, p.name, p.unit_size].filter(Boolean).join(" ").toLowerCase();
+        const matchText = !q || label.includes(q);
+        const matchStock = !inStockOnly || p.stock_remaining > 0;
+        return matchCat && matchText && matchStock;
+      });
+
+      const grid = document.getElementById("menu-grid");
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white p-8 rounded-xl border border-slate-200 text-center text-xs text-slate-400">No items match your filter.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => {
+        const pfand = parseFloat(p.pfand_value) || 0;
+        const totalPrice = (parseFloat(p.sell_unit_price) || 0) + pfand;
+        const stock = p.stock_remaining || 0;
+
+        return `
+          <div class="p-3.5 rounded-xl border bg-white border-slate-200 flex flex-col justify-between ${stock <= 0 ? "opacity-55" : ""}">
+            <div>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[11px] font-semibold text-slate-400">${p.brand || p.category}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">${p.category}</span>
+              </div>
+              <div class="font-bold text-sm text-slate-800 mt-0.5 leading-snug">${p.name}</div>
+              <div class="text-xs text-slate-500">${p.unit_size || ""}</div>
+            </div>
+            <div class="mt-3 pt-2 border-t border-slate-100 flex items-end justify-between">
+              <div>
+                <div class="font-extrabold text-base text-emerald-700">€${totalPrice.toFixed(2)}</div>
+                <div class="text-[10px] text-slate-400">${pfand > 0 ? `incl. €${pfand.toFixed(2)} Pfand` : "no Pfand"}</div>
+              </div>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded ${
+                stock > 3 ? "bg-emerald-100 text-emerald-800" : stock > 0 ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-700"
+              }">${stock > 0 ? `${stock} in stock` : "Sold out"}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
     // LIVE DRAWER BALANCES
     function renderBalances() {
       const totals = { Cash: 0, Paypal: 0, Bank: 0 };
@@ -639,7 +988,7 @@
       });
     }
 
-    // PRODUCT GRID & CATEGORIES
+    // REGISTER PRODUCT GRID & CATEGORIES
     function renderCategories() {
       const cats = ["All", ...new Set(state.products.map(p => p.category))];
       document.getElementById("category-pills").innerHTML = cats.map(c => `
@@ -779,7 +1128,6 @@
       renderCart();
     }
 
-    // PFAND RETURN STEPPERS
     function renderPfandReturnControls() {
       const types = ["Single", "Multi", "Multi Mio/Cola", "Crate"];
       document.getElementById("pfand-return-controls").innerHTML = types.map(t => `
@@ -801,7 +1149,6 @@
       renderCart();
     }
 
-    // CUSTOMER LOYALTY
     function renderCustomers() {
       const sel = document.getElementById("customer-select");
       const currentVal = sel.value;
@@ -925,7 +1272,6 @@
       const netTotal = parseFloat((itemsTotal + pfandSold - pfandRefunded).toFixed(2));
       const custId = parseInt(document.getElementById("customer-select").value) || null;
 
-      // 1. Insert Sale Record
       const { data: saleData, error: saleErr } = await db.from("sales").insert([{
         customer_id: custId,
         payment_method: paymentMethod,
@@ -940,7 +1286,6 @@
       if (saleErr) { alert("Error saving sale: " + saleErr.message); return; }
       const saleId = saleData[0].id;
 
-      // 2. Decrement Batch Stock
       for (const item of state.cart) {
         const batch = state.batches.find(b => b.id === item.batchId);
         if (batch) {
@@ -949,7 +1294,6 @@
         }
       }
 
-      // 3. Increment Physical Empty Pfand Pool
       for (const [type, qty] of Object.entries(state.pfandReturns)) {
         if (qty > 0) {
           const current = state.pfandStock.find(s => s.type === type);
@@ -958,7 +1302,6 @@
         }
       }
 
-      // 4. Write Ledger Entry (if netTotal != 0)
       if (netTotal !== 0) {
         const reason = state.cart.length === 0 ? `Pfand Return #${saleId}` : `${state.saleType} #${saleId}`;
         await db.from("ledger").insert([{
@@ -969,7 +1312,6 @@
         }]);
       }
 
-      // 5. Update Customer Loyalty
       if (custId && state.cart.length > 0) {
         const cust = state.customers.find(c => c.id === custId);
         if (cust) {
@@ -983,7 +1325,7 @@
       await refreshAllData();
     }
 
-    // SALES HISTORY & UNDO MISTAKEN SALE
+    // SALES HISTORY & RECEIPT UNDO
     function setHistoryFilter(filter) {
       state.historyFilter = filter;
       ["All", "Shop", "Private Order"].forEach(f => {
@@ -1073,7 +1415,6 @@
                 </button>
               </div>
             </div>
-
             <div class="space-y-0.5">
               ${itemLines || `<div class="text-xs text-slate-400 italic">Pfand-only transaction (no items purchased)</div>`}
               ${pfandLines}
@@ -1095,67 +1436,35 @@
       const items = (sale.details && sale.details.items) || [];
       const pfandReturns = (sale.details && sale.details.pfand_returns) || {};
 
-      // 1. Restore sold items back to their batches
       for (const item of items) {
         if (!item.batchId || !item.qty) continue;
-        const { data: batch } = await db
-          .from("batches")
-          .select("id, quantity_remaining")
-          .eq("id", item.batchId)
-          .maybeSingle();
-
+        const { data: batch } = await db.from("batches").select("id, quantity_remaining").eq("id", item.batchId).maybeSingle();
         if (batch) {
-          await db
-            .from("batches")
-            .update({ quantity_remaining: batch.quantity_remaining + item.qty })
-            .eq("id", batch.id);
+          await db.from("batches").update({ quantity_remaining: batch.quantity_remaining + item.qty }).eq("id", batch.id);
         }
       }
 
-      // 2. Subtract returned empty Pfand from physical pool
       for (const [type, qty] of Object.entries(pfandReturns)) {
         if (qty > 0) {
-          const { data: stockRow } = await db
-            .from("pfand_stock")
-            .select("type, quantity")
-            .eq("type", type)
-            .maybeSingle();
-
+          const { data: stockRow } = await db.from("pfand_stock").select("type, quantity").eq("type", type).maybeSingle();
           if (stockRow) {
-            await db
-              .from("pfand_stock")
-              .update({ quantity: Math.max(0, stockRow.quantity - qty) })
-              .eq("type", type);
+            await db.from("pfand_stock").update({ quantity: Math.max(0, stockRow.quantity - qty) }).eq("type", type);
           }
         }
       }
 
-      // 3. Revert customer loyalty stamp / free reward reset
       if (sale.customer_id && items.length > 0) {
-        const { data: cust } = await db
-          .from("customers")
-          .select("id, visit_count")
-          .eq("id", sale.customer_id)
-          .maybeSingle();
-
+        const { data: cust } = await db.from("customers").select("id, visit_count").eq("id", sale.customer_id).maybeSingle();
         if (cust) {
           const usedFreeReward = items.some(i => i.isFree);
           const revertedCount = usedFreeReward ? 5 : Math.max(0, cust.visit_count - 1);
-          await db
-            .from("customers")
-            .update({ visit_count: revertedCount })
-            .eq("id", cust.id);
+          await db.from("customers").update({ visit_count: revertedCount }).eq("id", cust.id);
         }
       }
 
-      // 4. Delete linked ledger entry BEFORE deleting sale (avoids ON DELETE SET NULL leaving orphan balance)
       await db.from("ledger").delete().eq("reference_sale_id", saleId);
-
-      // 5. Delete the sale record
       const { error: delErr } = await db.from("sales").delete().eq("id", saleId);
-      if (delErr) {
-        alert("Error deleting receipt: " + delErr.message);
-      }
+      if (delErr) alert("Error deleting receipt: " + delErr.message);
 
       await refreshAllData();
     }
@@ -1246,7 +1555,7 @@
       alert("Product added back to stock and refund logged.");
     }
 
-    // INVENTORY, RESTOCKING & BATCH EDITING
+    // INVENTORY, RESTOCKING & BATCH MANAGEMENT
     function renderRestockDropdown() {
       const sel = document.getElementById("restock-product");
       sel.innerHTML = state.products.map(p => `<option value="${p.id}">${formatProductLabel(p)}</option>`).join("");
@@ -1307,7 +1616,6 @@
       if (error) { alert("Error: " + error.message); return; }
 
       const batchId = batchData && batchData[0] ? batchData[0].id : null;
-
       await db.from("products").update({ default_sell_price: sell_unit_price }).eq("id", product_id);
 
       if (payAccount !== "NONE") {
@@ -1330,9 +1638,10 @@
     function renderBatchesTable() {
       const active = state.batches.filter(b => b.quantity_remaining > 0 && !b.is_spoiled);
       const currentMonth = new Date().toISOString().slice(0, 7);
+      const isCashier = state.role === "cashier";
 
       if (active.length === 0) {
-        document.getElementById("batches-table-body").innerHTML = `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-400">No active batches in stock.</td></tr>`;
+        document.getElementById("batches-table-body").innerHTML = `<tr><td colspan="${isCashier ? 6 : 5}" class="py-4 text-center text-xs text-slate-400">No active batches in stock.</td></tr>`;
         return;
       }
 
@@ -1348,22 +1657,16 @@
             <td class="py-2 px-2 font-bold">${b.quantity_remaining} / ${b.quantity_bought}</td>
             <td class="py-2 px-2 text-slate-500">€${parseFloat(b.buy_unit_price).toFixed(2)}</td>
             <td class="py-2 px-2 font-semibold">€${parseFloat(b.sell_unit_price).toFixed(2)} <span class="text-xs text-slate-400">(+€${pfandVal.toFixed(2)})</span></td>
-            <td class="py-2 px-2 text-right">
-              <div class="inline-flex items-center gap-1.5 flex-wrap justify-end">
-                <button onclick="openEditBatchModal(${b.id})" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
-                  ✏️ Edit
-                </button>
-                <button onclick="returnBatchStock(${b.id})" class="px-2 py-1 rounded bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs font-semibold" title="Return remaining or partial stock to supplier">
-                  ↩️ Return
-                </button>
-                <button onclick="salvageExpiredBatch(${b.id})" class="px-2 py-1 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold" title="Write off expired liquid and keep empty bottles">
-                  ♻️ Expired
-                </button>
-                <button onclick="deleteBatch(${b.id})" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold" title="Remove batch entry">
-                  🗑️
-                </button>
-              </div>
-            </td>
+            ${isCashier ? `
+              <td class="py-2 px-2 text-right">
+                <div class="inline-flex items-center gap-1.5 flex-wrap justify-end">
+                  <button onclick="openEditBatchModal(${b.id})" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">✏️ Edit</button>
+                  <button onclick="returnBatchStock(${b.id})" class="px-2 py-1 rounded bg-sky-100 hover:bg-sky-200 text-sky-900 text-xs font-semibold" title="Return remaining or partial stock to supplier">↩️ Return</button>
+                  <button onclick="salvageExpiredBatch(${b.id})" class="px-2 py-1 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold" title="Write off expired liquid and keep empty bottles">♻️ Expired</button>
+                  <button onclick="deleteBatch(${b.id})" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold" title="Remove batch entry">🗑️</button>
+                </div>
+              </td>
+            ` : ""}
           </tr>
         `;
       }).join("");
@@ -1385,6 +1688,26 @@
 
     function closeEditBatchModal() {
       document.getElementById("edit-batch-modal").classList.add("hidden");
+    }
+
+    function findOriginalRestockLedger(batch, prodLabel) {
+      const batchTime = new Date(batch.created_at).getTime();
+      return state.ledger.find(l =>
+        parseFloat(l.amount) < 0 &&
+        (
+          l.reason.startsWith(`Restock [Batch #${batch.id}]`) ||
+          (l.reason.startsWith("Restock:") &&
+           l.reason.endsWith(prodLabel) &&
+           Math.abs(new Date(l.created_at).getTime() - batchTime) < 15000)
+        )
+      );
+    }
+
+    function getBatchPriorRefundLedgers(batchId) {
+      return state.ledger.filter(l =>
+        parseFloat(l.amount) > 0 &&
+        l.reason.includes(`[Batch #${batchId}]`)
+      );
     }
 
     async function saveBatchEdit() {
@@ -1409,55 +1732,21 @@
 
       if (error) { alert("Error updating batch: " + error.message); return; }
 
-      // Recalculate linked ledger expense if buy_unit_price changed
       if (batch && Math.abs(buy_unit_price - parseFloat(batch.buy_unit_price)) > 0.0001) {
         const prod = state.products.find(p => p.id === batch.product_id);
         const prodLabel = prod ? formatProductLabel(prod) : "Unknown";
         const pfandVal = prod ? (state.pfandRates[prod.pfand_type] || 0) : 0;
-        const batchTime = new Date(batch.created_at).getTime();
-
-        const linkedLedger = state.ledger.find(l =>
-          l.reason.includes(`[Batch #${id}]`) ||
-          (l.reason === `Restock: ${batch.quantity_bought}x ${prodLabel}` &&
-           Math.abs(new Date(l.created_at).getTime() - batchTime) < 15000)
-        );
+        const linkedLedger = findOriginalRestockLedger(batch, prodLabel);
 
         if (linkedLedger) {
           const newTotalCost = parseFloat((batch.quantity_bought * (buy_unit_price + pfandVal)).toFixed(2));
           const newLedgerAmount = newTotalCost === 0 ? 0 : -newTotalCost;
-          const { error: ledgerErr } = await db
-            .from("ledger")
-            .update({ amount: newLedgerAmount })
-            .eq("id", linkedLedger.id);
-
-          if (ledgerErr) {
-            alert("Batch saved, but error updating ledger balance: " + ledgerErr.message);
-          }
+          await db.from("ledger").update({ amount: newLedgerAmount }).eq("id", linkedLedger.id);
         }
       }
 
       closeEditBatchModal();
       await refreshAllData();
-    }
-
-    function findOriginalRestockLedger(batch, prodLabel) {
-      const batchTime = new Date(batch.created_at).getTime();
-      return state.ledger.find(l =>
-        parseFloat(l.amount) < 0 &&
-        (
-          l.reason.startsWith(`Restock [Batch #${batch.id}]`) ||
-          (l.reason.startsWith("Restock:") &&
-           l.reason.endsWith(prodLabel) &&
-           Math.abs(new Date(l.created_at).getTime() - batchTime) < 15000)
-        )
-      );
-    }
-
-    function getBatchPriorRefundLedgers(batchId) {
-      return state.ledger.filter(l =>
-        parseFloat(l.amount) > 0 &&
-        l.reason.includes(`[Batch #${batchId}]`)
-      );
     }
 
     async function deleteBatch(batchId) {
@@ -1471,7 +1760,6 @@
 
       const soldCount = Math.max(0, batch.quantity_bought - batch.quantity_remaining);
 
-      // CASE 1: 0 units sold -> roll back original expense & any partial supplier returns so net balance effect is €0.00
       if (soldCount === 0) {
         const netToRestore = origLedger
           ? Math.max(0, Math.abs(parseFloat(origLedger.amount)) - priorRefundTotal)
@@ -1497,7 +1785,6 @@
         return;
       }
 
-      // CASE 2: Some units already sold -> refund ONLY the remaining unsold units and close out the batch
       let refundAmount = 0;
       if (origLedger && batch.quantity_bought > 0) {
         const remainingCost = Math.max(0, Math.abs(parseFloat(origLedger.amount)) - priorRefundTotal);
@@ -1600,16 +1887,17 @@
       await refreshAllData();
     }
 
-    // MASTER PRODUCT CATALOG TABLE & EDITING
+    // MASTER PRODUCT CATALOG TABLE
     function renderProductsCatalogTable() {
       const q = (document.getElementById("catalog-search")?.value || "").toLowerCase().trim();
+      const isCashier = state.role === "cashier";
       const filtered = state.products.filter(p => {
         const label = formatProductLabel(p).toLowerCase();
         return !q || label.includes(q) || (p.barcode && p.barcode.includes(q));
       });
 
       if (filtered.length === 0) {
-        document.getElementById("products-catalog-body").innerHTML = `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-400">No matching products found.</td></tr>`;
+        document.getElementById("products-catalog-body").innerHTML = `<tr><td colspan="${isCashier ? 6 : 5}" class="py-4 text-center text-xs text-slate-400">No matching products found.</td></tr>`;
         return;
       }
 
@@ -1620,16 +1908,14 @@
           <td class="py-2 px-2 text-xs">${p.pfand_type}</td>
           <td class="py-2 px-2 font-semibold">€${parseFloat(p.default_sell_price).toFixed(2)}</td>
           <td class="py-2 px-2 text-xs font-mono text-slate-500">${p.barcode || "—"}</td>
-          <td class="py-2 px-2 text-right">
-            <div class="inline-flex items-center gap-1.5">
-              <button onclick="openEditProductModal(${p.id})" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
-                ✏️ Edit
-              </button>
-              <button onclick="deleteProduct(${p.id})" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold" title="Delete product and all its batches">
-                🗑️
-              </button>
-            </div>
-          </td>
+          ${isCashier ? `
+            <td class="py-2 px-2 text-right">
+              <div class="inline-flex items-center gap-1.5">
+                <button onclick="openEditProductModal(${p.id})" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">✏️ Edit</button>
+                <button onclick="deleteProduct(${p.id})" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold" title="Delete product and all its batches">🗑️</button>
+              </div>
+            </td>
+          ` : ""}
         </tr>
       `).join("");
     }
@@ -1687,6 +1973,7 @@
     // PFAND POOL & MANUAL LEDGER
     function renderPfandPool() {
       let grandTotal = 0;
+      const isCashier = state.role === "cashier";
       const rows = state.pfandStock.filter(s => s.type !== "None").map(s => {
         const rate = state.pfandRates[s.type] || 0;
         const val = s.quantity * rate;
@@ -1697,11 +1984,11 @@
               <div class="font-bold text-sm text-slate-800">${s.type} <span class="text-xs font-normal text-slate-500">(€${rate.toFixed(2)} each)</span></div>
               <div class="text-xs text-slate-600">${s.quantity} empties = <strong>€${val.toFixed(2)}</strong></div>
             </div>
-            ${s.quantity > 0 ? `
+            ${isCashier && s.quantity > 0 ? `
               <button onclick="redeemPfandPool('${s.type}', ${s.quantity}, ${val})" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold">
                 Redeem All
               </button>
-            ` : `<span class="text-xs text-slate-400">Empty</span>`}
+            ` : `<span class="text-xs text-slate-400">${s.quantity > 0 ? `${s.quantity} stored` : "Empty"}</span>`}
           </div>
         `;
       }).join("");
@@ -1762,141 +2049,5 @@
       }).join("");
     }
   </script>
-  <!-- =========================================================
-     DARK / LIGHT MODE TOGGLE (SINGLE DROP-IN BLOCK)
-     ========================================================= -->
-<style>
-  html.dark {
-    color-scheme: dark;
-  }
-
-  /* Page & Card Surfaces */
-  html.dark body,
-  html.dark .bg-slate-100 {
-    background-color: #020617 !important;
-    color: #f1f5f9 !important;
-  }
-  html.dark .bg-white {
-    background-color: #0f172a !important;
-  }
-  html.dark .bg-slate-50 {
-    background-color: #1e293b !important;
-  }
-  html.dark .bg-slate-200 {
-    background-color: #334155 !important;
-    color: #f1f5f9 !important;
-  }
-
-  /* Segmented Switch Active Tabs & Action Pills */
-  html.dark #type-Shop.bg-white,
-  html.dark [id="type-Private Order"].bg-white,
-  html.dark #hist-filter-All.bg-white,
-  html.dark #hist-filter-Shop.bg-white,
-  html.dark [id="hist-filter-Private Order"].bg-white {
-    background-color: #1e293b !important;
-    color: #ffffff !important;
-  }
-  html.dark button.bg-slate-100 {
-    background-color: #1e293b !important;
-    color: #e2e8f0 !important;
-  }
-  html.dark button.bg-slate-100:hover {
-    background-color: #334155 !important;
-  }
-
-  /* Text Hierarchy */
-  html.dark .text-slate-900 { color: #f8fafc !important; }
-  html.dark .text-slate-800 { color: #f1f5f9 !important; }
-  html.dark .text-slate-700 { color: #e2e8f0 !important; }
-  html.dark .text-slate-600 { color: #cbd5e1 !important; }
-  html.dark .text-slate-500 { color: #94a3b8 !important; }
-  html.dark .text-emerald-700,
-  html.dark .text-emerald-600 { color: #34d399 !important; }
-  html.dark .text-rose-700,
-  html.dark .text-rose-600 { color: #fb7185 !important; }
-
-  /* Borders & Table Dividers */
-  html.dark .border-slate-100,
-  html.dark .border-slate-200 { border-color: #1e293b !important; }
-  html.dark .border-slate-300 { border-color: #334155 !important; }
-  html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
-    border-color: #1e293b !important;
-  }
-
-  /* Inputs & Dropdowns */
-  html.dark input,
-  html.dark select {
-    background-color: #020617 !important;
-    color: #f1f5f9 !important;
-    border-color: #334155 !important;
-  }
-  html.dark input::placeholder {
-    color: #64748b !important;
-  }
-
-  /* Colored Badges, Alerts & Buttons */
-  html.dark .bg-amber-50 {
-    background-color: rgba(120, 53, 15, 0.35) !important;
-  }
-  html.dark .bg-amber-100 {
-    background-color: rgba(120, 53, 15, 0.5) !important;
-  }
-  html.dark .text-amber-900,
-  html.dark .text-amber-800 { color: #fcd34d !important; }
-  html.dark .border-amber-300 { border-color: rgba(217, 119, 6, 0.5) !important; }
-
-  html.dark .bg-rose-50 {
-    background-color: rgba(136, 19, 55, 0.3) !important;
-  }
-  html.dark .bg-rose-100 {
-    background-color: rgba(136, 19, 55, 0.45) !important;
-  }
-  html.dark .border-rose-200 { border-color: rgba(225, 29, 72, 0.45) !important; }
-
-  html.dark .bg-emerald-100 {
-    background-color: rgba(6, 78, 59, 0.5) !important;
-  }
-  html.dark .text-emerald-800 { color: #6ee7b7 !important; }
-
-  html.dark .bg-sky-100 {
-    background-color: rgba(12, 74, 110, 0.5) !important;
-  }
-  html.dark .text-sky-900,
-  html.dark .text-sky-800 { color: #7dd3fc !important; }
-
-  html.dark .bg-purple-100 {
-    background-color: rgba(88, 28, 135, 0.5) !important;
-  }
-  html.dark .text-purple-800 { color: #d8b4fe !important; }
-</style>
-
-<script>
-  (function initThemeToggle() {
-    function applyTheme(isDark) {
-      document.documentElement.classList.toggle("dark", isDark);
-      const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute("content", isDark ? "#020617" : "#0f172a");
-      const btn = document.getElementById("theme-toggle-btn");
-      if (btn) btn.textContent = isDark ? "☀️ Light" : "🌙 Dark";
-      try { localStorage.setItem("gk_theme", isDark ? "dark" : "light"); } catch (_) {}
-    }
-
-    let saved = "dark";
-    try { saved = localStorage.getItem("gk_theme") || "dark"; } catch (_) {}
-    const startDark = saved === "dark";
-
-    const syncBadge = document.getElementById("sync-status");
-    if (syncBadge && !document.getElementById("theme-toggle-btn")) {
-      const btn = document.createElement("button");
-      btn.id = "theme-toggle-btn";
-      btn.type = "button";
-      btn.className = "text-xs px-2.5 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold transition";
-      btn.onclick = () => applyTheme(!document.documentElement.classList.contains("dark"));
-      syncBadge.insertAdjacentElement("afterend", btn);
-    }
-
-    applyTheme(startDark);
-  })();
-</script>
 </body>
 </html>
