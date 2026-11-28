@@ -1315,14 +1315,46 @@
       if (custId && state.cart.length > 0) {
         const cust = state.customers.find(c => c.id === custId);
         if (cust) {
-          const nextCount = freeItemUsed ? 0 : (cust.visit_count + 1);
-          await db.from("customers").update({ visit_count: nextCount }).eq("id", custId);
+          const todayKey = getLocalDateKey(new Date());
+          const { data: custSales } = await db
+            .from("sales")
+            .select("id, created_at, details")
+            .eq("customer_id", custId)
+            .order("created_at", { ascending: false })
+            .limit(25);
+
+          const todaysItemSales = (custSales || []).filter(s =>
+            getLocalDateKey(s.created_at) === todayKey &&
+            Array.isArray(s.details?.items) &&
+            s.details.items.length > 0
+          );
+
+          const isFirstPurchaseToday = todaysItemSales.length <= 1;
+          let nextCount = cust.visit_count;
+
+          if (freeItemUsed) {
+            nextCount = 0;
+          } else if (isFirstPurchaseToday) {
+            nextCount = cust.visit_count + 1;
+          }
+
+          if (nextCount !== cust.visit_count) {
+            await db.from("customers").update({ visit_count: nextCount }).eq("id", custId);
+          }
         }
       }
 
       clearCart();
       document.getElementById("customer-select").value = "";
       await refreshAllData();
+    }
+
+    function getLocalDateKey(dateInput = new Date()) {
+      const d = new Date(dateInput);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
     }
 
     // SALES HISTORY & RECEIPT UNDO
@@ -1453,18 +1485,42 @@
         }
       }
 
+      await db.from("ledger").delete().eq("reference_sale_id", saleId);
+      const { error: delErr } = await db.from("sales").delete().eq("id", saleId);
+      if (delErr) {
+        alert("Error deleting receipt: " + delErr.message);
+        await refreshAllData();
+        return;
+      }
+
       if (sale.customer_id && items.length > 0) {
         const { data: cust } = await db.from("customers").select("id, visit_count").eq("id", sale.customer_id).maybeSingle();
         if (cust) {
           const usedFreeReward = items.some(i => i.isFree);
-          const revertedCount = usedFreeReward ? 5 : Math.max(0, cust.visit_count - 1);
-          await db.from("customers").update({ visit_count: revertedCount }).eq("id", cust.id);
+          if (usedFreeReward) {
+            await db.from("customers").update({ visit_count: 5 }).eq("id", cust.id);
+          } else {
+            const saleDayKey = getLocalDateKey(sale.created_at);
+            const { data: remainingCustSales } = await db
+              .from("sales")
+              .select("id, created_at, details")
+              .eq("customer_id", sale.customer_id)
+              .order("created_at", { ascending: false })
+              .limit(25);
+
+            const stillHasPurchaseThatDay = (remainingCustSales || []).some(s =>
+              getLocalDateKey(s.created_at) === saleDayKey &&
+              Array.isArray(s.details?.items) &&
+              s.details.items.length > 0
+            );
+
+            if (!stillHasPurchaseThatDay) {
+              const revertedCount = Math.max(0, cust.visit_count - 1);
+              await db.from("customers").update({ visit_count: revertedCount }).eq("id", cust.id);
+            }
+          }
         }
       }
-
-      await db.from("ledger").delete().eq("reference_sale_id", saleId);
-      const { error: delErr } = await db.from("sales").delete().eq("id", saleId);
-      if (delErr) alert("Error deleting receipt: " + delErr.message);
 
       await refreshAllData();
     }
@@ -1821,7 +1877,6 @@
       if (!batch) return;
       const prod = state.products.find(p => p.id === batch.product_id);
       const prodLabel = prod ? formatProductLabel(prod) : "Unknown";
-      const pfandVal = prod ? (state.pfandRates[prod.pfand_type] || 0) : 0;
       const origLedger = findOriginalRestockLedger(batch, prodLabel);
       const priorRefundLedgers = getBatchPriorRefundLedgers(batchId);
       const priorRefundTotal = priorRefundLedgers.reduce((sum, l) => sum + parseFloat(l.amount), 0);
@@ -1833,27 +1888,31 @@
       const returnQty = parseInt(qtyInput);
       if (!returnQty || returnQty <= 0 || returnQty > batch.quantity_remaining) return;
 
-      let unitCost = parseFloat(batch.buy_unit_price) + pfandVal;
-      if (origLedger && batch.quantity_bought > 0) {
-        const remainingCost = Math.max(0, Math.abs(parseFloat(origLedger.amount)) - priorRefundTotal);
-        unitCost = remainingCost / batch.quantity_bought;
-      }
-      const defaultRefund = parseFloat((unitCost * returnQty).toFixed(2));
+      const remainingCost = origLedger
+        ? Math.max(0, Math.abs(parseFloat(origLedger.amount)) - priorRefundTotal)
+        : 0;
 
-      const defaultAcc = origLedger ? origLedger.account : "Cash";
-      const account = prompt(
-        `Refunding €${defaultRefund.toFixed(2)} for ${returnQty}x ${prodLabel}.\nWhich account received the refund? (Cash, Paypal, Bank, or NONE):`,
-        defaultAcc
-      );
-      if (!["Cash", "Paypal", "Bank", "NONE"].includes(account)) return;
+      // Batch was stocked without deducting Cash/Paypal/Bank (or already fully refunded)
+      if (!origLedger || remainingCost <= 0) {
+        if (!confirm(`Return ${returnQty}x ${prodLabel} to supplier?\n\n(No payment was deducted from Cash/Paypal/Bank for this stock, so €0.00 will be refunded.)`)) return;
+      } else {
+        const unitCost = batch.quantity_bought > 0 ? (remainingCost / batch.quantity_bought) : 0;
+        const defaultRefund = Math.min(remainingCost, parseFloat((unitCost * returnQty).toFixed(2)));
 
-      if (account !== "NONE" && defaultRefund > 0) {
-        const { error: ledgerErr } = await db.from("ledger").insert([{
-          account: account,
-          amount: defaultRefund,
-          reason: `Supplier Return [Batch #${batch.id}]: ${returnQty}x ${prodLabel}`
-        }]);
-        if (ledgerErr) { alert("Error logging refund: " + ledgerErr.message); return; }
+        const account = prompt(
+          `Refunding €${defaultRefund.toFixed(2)} for ${returnQty}x ${prodLabel}.\nWhich account received the refund? (Cash, Paypal, Bank, or NONE):`,
+          origLedger.account
+        );
+        if (!["Cash", "Paypal", "Bank", "NONE"].includes(account)) return;
+
+        if (account !== "NONE" && defaultRefund > 0) {
+          const { error: ledgerErr } = await db.from("ledger").insert([{
+            account: account,
+            amount: defaultRefund,
+            reason: `Supplier Return [Batch #${batch.id}]: ${returnQty}x ${prodLabel}`
+          }]);
+          if (ledgerErr) { alert("Error logging refund: " + ledgerErr.message); return; }
+        }
       }
 
       const newRemaining = batch.quantity_remaining - returnQty;
@@ -1867,6 +1926,9 @@
           quantity_remaining: newRemaining
         }).eq("id", batch.id);
       }
+
+      await refreshAllData();
+    }
 
       await refreshAllData();
     }
