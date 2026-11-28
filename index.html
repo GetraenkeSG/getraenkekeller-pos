@@ -56,8 +56,8 @@
        ========================================================= -->
   <script>
     const CONFIG = {
-      SUPABASE_URL: "https://majpjzvunequlcafxqza.supabase.co",
-      SUPABASE_ANON_KEY: "sb_publishable_nSS5joF_E_qVqYjnJb7czg_uEXEqafi"
+      SUPABASE_URL: "YOUR_SUPABASE_URL",
+      SUPABASE_ANON_KEY: "YOUR_SUPABASE_PUBLISHABLE_KEY"
     };
   </script>
 
@@ -91,11 +91,11 @@
         </div>
 
         <!-- STAFF LOGIN / LOCK BUTTON -->
-        <button id="btn-open-login" onclick="openLoginModal()"
+        <button id="btn-open-login" type="button" onclick="openLoginModal()"
           class="text-xs px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-sm">
           🔑 Staff Login
         </button>
-        <button id="btn-logout" onclick="logoutStaff()"
+        <button id="btn-logout" type="button" onclick="logoutStaff()"
           class="hidden text-xs px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold shadow-sm">
           🔒 Lock
         </button>
@@ -335,7 +335,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">Customer (Loyalty: 5 Visits = 1 Free Item)</label>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Customer (Loyalty: 5 Visits / Days = 1 Free Item)</label>
           <select id="customer-select" onchange="updateCustomerBanner()" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
             <option value="">Walk-in Customer (No Loyalty)</option>
           </select>
@@ -714,7 +714,6 @@
       const isPersonnel = state.role === "personnel";
       const isStaff = isCashier || isPersonnel;
 
-      // Header role badge & auth buttons
       const badge = document.getElementById("role-badge");
       if (isCashier) {
         badge.textContent = "🔓 Cashier (Full Access)";
@@ -732,11 +731,9 @@
       document.getElementById("btn-logout").classList.toggle("hidden", !isStaff);
       document.getElementById("staff-nav").classList.toggle("hidden", !isStaff);
 
-      // Show/Hide tabs by role
       document.getElementById("tab-register").classList.toggle("hidden", !isCashier);
       document.getElementById("tab-history").classList.toggle("hidden", !isCashier);
 
-      // Cashier-only forms & columns inside Stock and Pfand tabs
       document.getElementById("cashier-stock-forms").classList.toggle("hidden", !isCashier);
       document.getElementById("cashier-expense-form").classList.toggle("hidden", !isCashier);
       document.getElementById("pfand-top-grid").className = isCashier
@@ -747,7 +744,6 @@
         ? "Edit quantities, prices, or expiry dates directly, or return/salvage stock."
         : "Read-only view of active stock batches and expiry dates.";
 
-      // Default landing view per role
       if (state.role === "customer") {
         ["view-register", "view-history", "view-inventory", "view-pfand"].forEach(v => document.getElementById(v).classList.add("hidden"));
         document.getElementById("view-menu").classList.remove("hidden");
@@ -793,10 +789,7 @@
       btn.textContent = "Checking...";
       errEl.classList.add("hidden");
 
-      // 1. Try Cashier passcode
       let res = await db.auth.signInWithPassword({ email: CASHIER_EMAIL, password: passcode });
-
-      // 2. If not Cashier, try Personnel passcode
       if (res.error) {
         res = await db.auth.signInWithPassword({ email: PERSONNEL_EMAIL, password: passcode });
       }
@@ -1242,7 +1235,15 @@
       document.getElementById("sum-net").textContent = `€${netTotal.toFixed(2)}`;
     }
 
-    // COMPLETE CHECKOUT
+    function getLocalDateKey(dateInput = new Date()) {
+      const d = new Date(dateInput);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    // COMPLETE CHECKOUT (Max 1 Loyalty Stamp per Calendar Day)
     async function completeSale(paymentMethod) {
       const hasReturnedPfand = Object.values(state.pfandReturns).some(q => q > 0);
       if (state.cart.length === 0 && !hasReturnedPfand) {
@@ -1349,14 +1350,6 @@
       await refreshAllData();
     }
 
-    function getLocalDateKey(dateInput = new Date()) {
-      const d = new Date(dateInput);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
-    }
-
     // SALES HISTORY & RECEIPT UNDO
     function setHistoryFilter(filter) {
       state.historyFilter = filter;
@@ -1460,7 +1453,7 @@
       const sale = state.sales.find(s => s.id === saleId);
       if (!sale) return;
 
-      const msg = `Undo and permanently delete Receipt #${saleId} (€${parseFloat(sale.net_total).toFixed(2)} via ${sale.payment_method})?\n\nThis will automatically:\n• Put sold items back into batch stock\n• Subtract returned Pfand from empty stock\n• Reverse the ${sale.payment_method} balance change\n• Revert customer loyalty stamp (if linked)`;
+      const msg = `Undo and permanently delete Receipt #${saleId} (€${parseFloat(sale.net_total).toFixed(2)} via ${sale.payment_method})?\n\nThis will automatically:\n• Put sold items back into batch stock\n• Subtract returned Pfand from empty stock\n• Reverse the ${sale.payment_method} balance change\n• Revert customer loyalty stamp (if no other purchase that day)`;
       if (!confirm(msg)) return;
 
       setSyncStatus("Undoing...", "amber");
@@ -1926,9 +1919,6 @@
           quantity_remaining: newRemaining
         }).eq("id", batch.id);
       }
-
-      await refreshAllData();
-    }
 
       await refreshAllData();
     }
