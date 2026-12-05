@@ -48,6 +48,22 @@
     html.dark .text-sky-900, html.dark .text-sky-800 { color: #7dd3fc !important; }
     html.dark .bg-purple-100 { background-color: rgba(88, 28, 135, 0.5) !important; }
     html.dark .text-purple-800 { color: #d8b4fe !important; }
+    html.dark .bg-pink-50 { background-color: rgba(131, 24, 67, 0.3) !important; }
+    html.dark .bg-pink-100 { background-color: rgba(131, 24, 67, 0.45) !important; }
+    html.dark .text-pink-800, html.dark .text-pink-700 { color: #f9a8d4 !important; }
+    html.dark .border-pink-300 { border-color: rgba(236, 72, 153, 0.45) !important; }
+    /* Maroon urgent expiry styling */
+    .expiry-maroon-row { background-color: rgba(136, 19, 55, 0.14) !important; }
+    html.dark .expiry-maroon-row { background-color: rgba(136, 19, 55, 0.38) !important; }
+    .expiry-maroon-badge { background-color: #881337 !important; color: #ffe4e6 !important; border: 1px solid #be123c !important; }
+    .expiry-maroon-line { background-color: #881337 !important; color: #ffe4e6 !important; }
+    .expiry-yellow-row { background-color: rgba(245, 158, 11, 0.14) !important; }
+    html.dark .expiry-yellow-row { background-color: rgba(146, 64, 14, 0.36) !important; }
+    .expiry-yellow-badge { background-color: #fef3c7 !important; color: #92400e !important; border: 1px solid #f59e0b !important; }
+    html.dark .expiry-yellow-badge { background-color: rgba(180, 83, 9, 0.55) !important; color: #fde68a !important; border: 1px solid #d97706 !important; }
+    .expiry-yellow-line { background-color: #f59e0b !important; color: #451a03 !important; }
+    .expiry-ok-line { background-color: rgba(16, 185, 129, 0.14) !important; color: #065f46 !important; }
+    html.dark .expiry-ok-line { background-color: rgba(6, 78, 59, 0.45) !important; color: #6ee7b7 !important; }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans pb-16">
@@ -191,8 +207,8 @@
           <input id="edit-batch-remaining" type="number" min="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Expiry Date (YYYY-MM)</label>
-          <input id="edit-batch-expiry" type="month" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Expiry Date</label>
+          <input id="edit-batch-expiry" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
         </div>
       </div>
       <div class="grid grid-cols-2 gap-3">
@@ -296,15 +312,15 @@
        ========================================================= -->
   <main id="view-register" class="hidden max-w-6xl mx-auto px-3 pt-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
     
-    <!-- LEFT COLUMN: PRODUCT SELECTION & PFAND RETURN COUNTER -->
+    <!-- LEFT COLUMN: PER-BATCH PRODUCT SELECTION & PFAND RETURN COUNTER -->
     <section class="lg:col-span-7 space-y-4">
-      <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex gap-2">
-        <input id="product-search" type="text" oninput="renderProductGrid()" placeholder="🔍 Search drink or snack..."
+      <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between gap-2">
+        <input id="product-search" type="text" oninput="renderProductGrid()" placeholder="🔍 Search drink, snack, or expiry date..."
           class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
       </div>
 
       <div id="category-pills" class="flex gap-1.5 overflow-x-auto pb-1 text-xs font-semibold"></div>
-      <div id="product-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1"></div>
+      <div id="product-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[450px] overflow-y-auto pr-1"></div>
 
       <div class="bg-white p-3.5 rounded-xl shadow-sm border border-slate-200">
         <div class="flex justify-between items-center mb-2.5">
@@ -315,7 +331,7 @@
       </div>
     </section>
 
-    <!-- RIGHT COLUMN: CART, LOYALTY & PAYMENT -->
+    <!-- RIGHT COLUMN: CART, LOYALTY, TIPS & PAYMENT -->
     <section class="lg:col-span-5">
       <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 sticky top-28 space-y-3.5">
         <!-- Last Sale Receipt Quick Banner -->
@@ -335,18 +351,18 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">Customer (Loyalty: 5 Stamps = 1 Free Drink)</label>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Customer (Loyalty: 5 Stamps = 1 Free Item)</label>
           <select id="customer-select" onchange="updateCustomerBanner()" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
             <option value="">Walk-in Customer (No Loyalty)</option>
           </select>
           <p id="stamp-eligibility-hint" class="mt-1 text-[11px] text-slate-500">Walk-in customer — no stamps tracked.</p>
           <div id="loyalty-banner" class="hidden mt-2 p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-center justify-between">
-            <span><strong>★ 5 Stamps Reached!</strong> Tap <b>🎁 Free</b> on 1 item below.</span>
+            <span><strong>★ 5 Stamps Reached!</strong> Tap <b>🎁 Free</b> on 1 item below (100% free incl. Pfand).</span>
           </div>
         </div>
 
-        <div class="border-t border-b border-slate-200 py-2 min-h-[140px] max-h-[260px] overflow-y-auto space-y-2" id="cart-items">
-          <p class="text-xs text-slate-400 text-center py-8">Cart is empty. Tap an item to add.</p>
+        <div class="border-t border-b border-slate-200 py-2 min-h-[140px] max-h-[240px] overflow-y-auto space-y-2" id="cart-items">
+          <p class="text-xs text-slate-400 text-center py-8">Cart is empty. Tap a batch button to add.</p>
         </div>
 
         <div class="space-y-1 text-sm">
@@ -365,6 +381,19 @@
           <div class="flex justify-between text-lg font-extrabold text-slate-900 pt-2 border-t border-slate-200">
             <span>NET TOTAL:</span>
             <span id="sum-net">€0.00</span>
+          </div>
+        </div>
+
+        <!-- SEPARATE OPTIONAL TIP INPUT -->
+        <div class="p-2.5 rounded-lg bg-pink-50 border border-pink-300 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="tip-amount" class="text-xs font-bold text-pink-800">💝 Optional Tip (€)</label>
+            <input id="tip-amount" type="number" step="0.01" min="0" placeholder="0.00" oninput="renderCart()"
+              class="w-24 px-2.5 py-1 border border-slate-300 rounded text-sm text-right font-bold" />
+          </div>
+          <div id="tip-collected-note" class="hidden flex justify-between text-[11px] font-bold text-pink-800 pt-1 border-t border-pink-300/60">
+            <span>Total Collected (incl. tip):</span>
+            <span id="sum-with-tip">€0.00</span>
           </div>
         </div>
 
@@ -391,7 +420,7 @@
     <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="font-bold text-base text-slate-800">🧾 Recent Sales & Receipts (Last 50)</h2>
-        <p class="text-xs text-slate-500">Generate text receipts or undo mistaken sales (restores stock, Pfand, loyalty & balances).</p>
+        <p class="text-xs text-slate-500">Generate text receipts or undo mistaken sales (restores stock, Pfand, loyalty, tips & balances).</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <div class="flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
@@ -426,8 +455,8 @@
             <input id="restock-qty" type="number" min="1" value="12" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Expiry Date (YYYY-MM)</label>
-            <input id="restock-expiry" type="month" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Expiry Date</label>
+            <input id="restock-expiry" type="date" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
@@ -516,6 +545,10 @@
           <h2 class="font-bold text-base text-slate-800">📋 Active Stock Batches (Sorted by Earliest Expiry)</h2>
           <p id="batches-subtitle" class="text-xs text-slate-500">Edit quantities, prices, or expiry dates directly, or return/salvage stock.</p>
         </div>
+        <div class="flex items-center gap-2 text-[11px] font-semibold">
+          <span class="px-2 py-0.5 rounded expiry-maroon-badge" id="legend-urgent">≤ 7d / Expired</span>
+          <span class="px-2 py-0.5 rounded expiry-yellow-badge" id="legend-warning">≤ 14d left</span>
+        </div>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-left text-sm border-collapse">
@@ -523,7 +556,7 @@
             <tr class="border-b border-slate-200 text-xs text-slate-500 uppercase">
               <th class="py-2 px-2">Product</th>
               <th class="py-2 px-2">Added On</th>
-              <th class="py-2 px-2">Expiry</th>
+              <th class="py-2 px-2">Expiry & Days Left</th>
               <th class="py-2 px-2">Remaining</th>
               <th class="py-2 px-2">Buy €</th>
               <th class="py-2 px-2">Sell € (+Pfand)</th>
@@ -563,7 +596,7 @@
   </main>
 
   <!-- =========================================================
-       TAB 4: PFAND POOL, EXPENSES & RECENT LEDGER
+       TAB 4: PFAND POOL, TIPS LOG, EXPENSES & RECENT LEDGER
        ========================================================= -->
   <main id="view-pfand" class="hidden max-w-6xl mx-auto px-3 pt-4 space-y-6">
     <div id="pfand-top-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -612,6 +645,30 @@
       </div>
     </div>
 
+    <!-- Separate Tips Log (Click linked receipt to jump to sale) -->
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+      <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+        <div>
+          <h2 class="font-bold text-base text-slate-800">💝 Customer Tips Log (Separate from Product Revenue)</h2>
+          <p id="tips-subtitle" class="text-xs text-slate-500">Click a linked receipt to jump straight to that sale in Sales History.</p>
+        </div>
+        <span id="tips-total-badge" class="text-sm font-bold px-2.5 py-1 rounded-lg bg-pink-100 text-pink-800">Total Tips: €0.00</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 text-xs text-slate-500 uppercase">
+              <th class="py-2 px-2">Date & Time</th>
+              <th class="py-2 px-2">Linked Sale</th>
+              <th class="py-2 px-2">Account</th>
+              <th class="py-2 px-2 text-right">Tip Amount</th>
+            </tr>
+          </thead>
+          <tbody id="tips-table-body" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- Recent Ledger History -->
     <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
       <h2 class="font-bold text-base text-slate-800 mb-3">📜 Recent Ledger Activity (Last 25 Entries)</h2>
@@ -639,30 +696,12 @@
     const PERSONNEL_EMAIL = "personnel@getraenkekeller.local";
 
     // =========================================================================
-    // BEGIN: LOYALTY REWARD CHARGES PFAND (Isolated Block)
-    // To revert rewards to 100% free (including Pfand), delete everything
-    // between BEGIN and END. The rest of the app will automatically fall back
-    // to €0.00 Pfand on rewarded items.
+    // EXPIRY ALERT THRESHOLDS (Adjust days remaining as needed)
     // =========================================================================
-    const CHARGE_PFAND_ON_REWARD = true;
-
-    function getRewardPfandUnit(item) {
-      return CHARGE_PFAND_ON_REWARD ? (parseFloat(item.pfandUnit) || 0) : 0;
-    }
-
-    function getRewardLineCaption(item) {
-      const pfandTotal = getRewardPfandUnit(item) * item.qty;
-      return pfandTotal > 0
-        ? `🎁 FREE REWARD (Drink €0.00 + €${pfandTotal.toFixed(2)} Pfand)`
-        : `🎁 FREE LOYALTY REWARD (€0.00)`;
-    }
-
-    function getLoyaltyBannerHtml() {
-      return `<span><strong>★ 5 Stamps Reached!</strong> Tap <b>🎁 Free</b> on 1 item (drink is free; Pfand still applies).</span>`;
-    }
-    // =========================================================================
-    // END: LOYALTY REWARD CHARGES PFAND
-    // =========================================================================
+    const EXPIRY_RULES = {
+      urgentDays: 7,   // 7 days or fewer (or expired) -> Maroon highlight
+      warningDays: 14  // 14 days or fewer -> Yellow highlight
+    };
 
     let db = null;
     let state = {
@@ -675,6 +714,7 @@
       customers: [],
       ledger: [],
       sales: [],
+      tips: [],
       selectedCategory: "All",
       menuCategory: "All",
       historyFilter: "All",
@@ -682,6 +722,84 @@
       cart: [],
       pfandReturns: { "Single": 0, "Multi": 0, "Multi Mio/Cola": 0, "Crate": 0 }
     };
+
+    // EXPIRY DATE PARSING & FORMATTING HELPERS
+    function parseExpiryDate(expiryStr) {
+      if (!expiryStr) return null;
+      const parts = expiryStr.split("-").map(Number);
+      if (parts.length === 2 && parts[0] && parts[1]) {
+        // Legacy YYYY-MM fallback: end of that month
+        return new Date(parts[0], parts[1], 0);
+      }
+      if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+      }
+      return null;
+    }
+
+    function formatExpiryDate(expiryStr) {
+      if (!expiryStr) return "No expiry";
+      const parts = expiryStr.split("-");
+      if (parts.length === 3) {
+        return `${parts[2]}.${parts[1]}.${parts[0]}`;
+      }
+      if (parts.length === 2) {
+        return `${parts[1]}/${parts[0]}`;
+      }
+      return expiryStr;
+    }
+
+    function getExpiryStatus(expiryStr) {
+      const target = parseExpiryDate(expiryStr);
+      const formatted = formatExpiryDate(expiryStr);
+      if (!target) {
+        return { formatted, daysRemaining: null, tier: "ok", label: "No date" };
+      }
+
+      const now = new Date();
+      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diffMs = target.getTime() - todayMidnight.getTime();
+      const daysRemaining = Math.round(diffMs / (1000 * 60 * 60 * 24));
+
+      if (daysRemaining < 0) {
+        return {
+          formatted,
+          daysRemaining,
+          tier: "maroon",
+          label: `Expired ${Math.abs(daysRemaining)}d ago`
+        };
+      }
+      if (daysRemaining === 0) {
+        return {
+          formatted,
+          daysRemaining,
+          tier: "maroon",
+          label: "Expires today!"
+        };
+      }
+      if (daysRemaining <= EXPIRY_RULES.urgentDays) {
+        return {
+          formatted,
+          daysRemaining,
+          tier: "maroon",
+          label: `${daysRemaining}d left`
+        };
+      }
+      if (daysRemaining <= EXPIRY_RULES.warningDays) {
+        return {
+          formatted,
+          daysRemaining,
+          tier: "yellow",
+          label: `${daysRemaining}d left`
+        };
+      }
+      return {
+        formatted,
+        daysRemaining,
+        tier: "ok",
+        label: `${daysRemaining}d left`
+      };
+    }
 
     // THEME TOGGLE (DARK / LIGHT)
     function applyTheme(isDark) {
@@ -702,6 +820,9 @@
       let savedTheme = "dark";
       try { savedTheme = localStorage.getItem("gk_theme") || "dark"; } catch (_) {}
       applyTheme(savedTheme === "dark");
+
+      document.getElementById("legend-urgent").textContent = `≤ ${EXPIRY_RULES.urgentDays}d / Expired`;
+      document.getElementById("legend-warning").textContent = `≤ ${EXPIRY_RULES.warningDays}d left`;
 
       if (CONFIG.SUPABASE_URL.includes("YOUR_SUPABASE")) {
         document.getElementById("config-warning").classList.remove("hidden");
@@ -757,7 +878,10 @@
       document.querySelectorAll(".cashier-only-col").forEach(el => el.classList.toggle("hidden", !isCashier));
       document.getElementById("batches-subtitle").textContent = isCashier
         ? "Edit quantities, prices, or expiry dates directly, or return/salvage stock."
-        : "Read-only view of active stock batches and expiry dates.";
+        : "Read-only view of active stock batches and days remaining until expiry.";
+      document.getElementById("tips-subtitle").textContent = isCashier
+        ? "Click a linked receipt to jump straight to that sale in Sales History."
+        : "Read-only log of customer tips (excluded from product revenue).";
 
       if (state.role === "customer") {
         ["view-register", "view-history", "view-inventory", "view-pfand"].forEach(v => document.getElementById(v).classList.add("hidden"));
@@ -845,12 +969,13 @@
       }
 
       if (state.role === "personnel") {
-        const [ratesRes, stockRes, prodRes, batchRes, ledgerRes] = await Promise.all([
+        const [ratesRes, stockRes, prodRes, batchRes, ledgerRes, tipsRes] = await Promise.all([
           db.from("pfand_rates").select("*"),
           db.from("pfand_stock").select("*"),
           db.from("products").select("*").order("brand", { ascending: true }),
           db.from("batches").select("*").order("expiry_date", { ascending: true }),
-          db.from("ledger").select("*").order("created_at", { ascending: false })
+          db.from("ledger").select("*").order("created_at", { ascending: false }),
+          db.from("tips").select("*").order("created_at", { ascending: false }).limit(50)
         ]);
 
         state.pfandRates = {};
@@ -859,25 +984,28 @@
         state.products = prodRes.data || [];
         state.batches = batchRes.data || [];
         state.ledger = ledgerRes.data || [];
+        state.tips = tipsRes.data || [];
 
         renderBalances();
         renderBatchesTable();
         renderProductsCatalogTable();
         renderPfandPool();
+        renderTipsTable();
         renderLedgerTable();
         setSyncStatus("Live", "emerald");
         return;
       }
 
       // Cashier: full operational dataset
-      const [ratesRes, stockRes, prodRes, batchRes, custRes, ledgerRes, salesRes] = await Promise.all([
+      const [ratesRes, stockRes, prodRes, batchRes, custRes, ledgerRes, salesRes, tipsRes] = await Promise.all([
         db.from("pfand_rates").select("*"),
         db.from("pfand_stock").select("*"),
         db.from("products").select("*").order("brand", { ascending: true }),
         db.from("batches").select("*").order("expiry_date", { ascending: true }),
         db.from("customers").select("*").order("name", { ascending: true }),
         db.from("ledger").select("*").order("created_at", { ascending: false }),
-        db.from("sales").select("*").order("created_at", { ascending: false }).limit(50)
+        db.from("sales").select("*").order("created_at", { ascending: false }).limit(50),
+        db.from("tips").select("*").order("created_at", { ascending: false }).limit(50)
       ]);
 
       state.pfandRates = {};
@@ -888,6 +1016,7 @@
       state.customers = custRes.data || [];
       state.ledger = ledgerRes.data || [];
       state.sales = salesRes.data || [];
+      state.tips = tipsRes.data || [];
 
       renderBalances();
       renderCategories();
@@ -899,6 +1028,7 @@
       renderBatchesTable();
       renderProductsCatalogTable();
       renderPfandPool();
+      renderTipsTable();
       renderLedgerTable();
       setSyncStatus("Live", "emerald");
     }
@@ -919,7 +1049,7 @@
       });
     }
 
-    // PUBLIC CUSTOMER MENU RENDERING
+    // PUBLIC CUSTOMER MENU RENDERING (No expiry dates shown to customers)
     function renderCustomerMenuCategories() {
       const cats = ["All", ...new Set(state.publicMenu.map(p => p.category))];
       document.getElementById("menu-category-pills").innerHTML = cats.map(c => `
@@ -997,7 +1127,7 @@
       });
     }
 
-    // REGISTER PRODUCT GRID & CATEGORIES
+    // REGISTER PER-BATCH PRODUCT GRID & CATEGORIES (Cashier Only)
     function renderCategories() {
       const cats = ["All", ...new Set(state.products.map(p => p.category))];
       document.getElementById("category-pills").innerHTML = cats.map(c => `
@@ -1027,84 +1157,130 @@
 
     function renderProductGrid() {
       const q = document.getElementById("product-search").value.toLowerCase().trim();
-      const filtered = state.products.filter(p => {
-        const matchCat = state.selectedCategory === "All" || p.category === state.selectedCategory;
-        const label = formatProductLabel(p).toLowerCase();
-        const matchText = !q || label.includes(q);
-        return matchCat && matchText;
+      const filteredProducts = state.products.filter(p => {
+        return state.selectedCategory === "All" || p.category === state.selectedCategory;
       });
 
-      document.getElementById("product-grid").innerHTML = filtered.map(p => {
-        const activeBatches = getProductActiveBatches(p.id);
-        const totalStock = activeBatches.reduce((sum, b) => sum + b.quantity_remaining, 0);
-        const nextBatch = activeBatches[0];
-        const pfandVal = state.pfandRates[p.pfand_type] || 0;
-        const displayPrice = nextBatch ? (parseFloat(nextBatch.sell_unit_price) + pfandVal) : (parseFloat(p.default_sell_price) + pfandVal);
-        const outOfStock = totalStock <= 0;
+      const cards = [];
 
-        return `
-          <button onclick="addProductToCart(${p.id})" ${outOfStock ? "disabled" : ""}
-            class="text-left p-3 rounded-xl border transition flex flex-col justify-between ${
-              outOfStock
-                ? "bg-slate-100 border-slate-200 opacity-50 cursor-not-allowed"
-                : "bg-white border-slate-200 hover:border-emerald-500 hover:shadow-sm active:scale-95"
-            }">
-            <div>
-              <div class="text-[11px] font-semibold text-slate-400">${p.brand || p.category}</div>
-              <div class="font-bold text-sm text-slate-800 leading-snug">${p.name}</div>
-              <div class="text-xs text-slate-500">${p.unit_size || ""}</div>
-            </div>
-            <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
-              <span class="font-extrabold text-sm text-emerald-700">€${displayPrice.toFixed(2)}</span>
-              <span class="text-[11px] px-1.5 py-0.5 rounded ${
-                totalStock > 3 ? "bg-slate-100 text-slate-600" : totalStock > 0 ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-700"
-              }">${totalStock} left</span>
-            </div>
-          </button>
-        `;
-      }).join("");
+      filteredProducts.forEach(p => {
+        const activeBatches = getProductActiveBatches(p.id);
+        const pfandVal = state.pfandRates[p.pfand_type] || 0;
+        const baseLabel = formatProductLabel(p).toLowerCase();
+
+        if (activeBatches.length === 0) {
+          if (!q || baseLabel.includes(q)) {
+            const fallbackPrice = parseFloat(p.default_sell_price) + pfandVal;
+            cards.push(`
+              <button disabled
+                class="text-left p-3 rounded-xl border bg-slate-100 border-slate-200 opacity-50 cursor-not-allowed flex flex-col justify-between">
+                <div>
+                  <div class="text-[11px] font-semibold text-slate-400">${p.brand || p.category}</div>
+                  <div class="font-bold text-sm text-slate-800 leading-snug">${p.name}</div>
+                  <div class="text-xs text-slate-500">${p.unit_size || ""}</div>
+                </div>
+                <div class="mt-2 pt-2 border-t border-slate-200/70 flex items-center justify-between">
+                  <span class="font-extrabold text-sm text-slate-500">€${fallbackPrice.toFixed(2)}</span>
+                  <span class="text-[11px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold">0 left</span>
+                </div>
+              </button>
+            `);
+          }
+          return;
+        }
+
+        // Render one distinct button per active batch so cashier can pick the exact expiry date
+        activeBatches.forEach(batch => {
+          const expInfo = getExpiryStatus(batch.expiry_date);
+          const matchText = !q || baseLabel.includes(q) || expInfo.formatted.includes(q) || batch.expiry_date.includes(q);
+          if (!matchText) return;
+
+          const inCartQty = state.cart
+            .filter(item => item.batchId === batch.id)
+            .reduce((sum, item) => sum + item.qty, 0);
+          const availableQty = Math.max(0, batch.quantity_remaining - inCartQty);
+          const displayPrice = parseFloat(batch.sell_unit_price) + pfandVal;
+
+          const lineClass = expInfo.tier === "maroon"
+            ? "expiry-maroon-line"
+            : expInfo.tier === "yellow"
+            ? "expiry-yellow-line"
+            : "expiry-ok-line";
+
+          cards.push(`
+            <button onclick="addBatchToCart(${batch.id})" ${availableQty <= 0 ? "disabled" : ""}
+              class="text-left p-3 rounded-xl border transition flex flex-col justify-between ${
+                availableQty <= 0
+                  ? "bg-slate-100 border-slate-200 opacity-50 cursor-not-allowed"
+                  : "bg-white border-slate-200 hover:border-emerald-500 hover:shadow-sm active:scale-95"
+              }">
+              <div>
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[11px] font-semibold text-slate-400 truncate">${p.brand || p.category}</span>
+                  ${activeBatches.length > 1 ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-500 font-semibold shrink-0">Batch #${batch.id}</span>` : ""}
+                </div>
+                <div class="font-bold text-sm text-slate-800 leading-snug">${p.name}</div>
+                <div class="text-xs text-slate-500">${p.unit_size || ""}</div>
+              </div>
+
+              <div class="mt-2 space-y-1.5">
+                <div class="px-2 py-0.5 rounded text-[11px] font-bold tracking-tight flex items-center justify-between ${lineClass}">
+                  <span>📅 ${expInfo.formatted}</span>
+                </div>
+                <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between">
+                  <span class="font-extrabold text-sm text-emerald-700">€${displayPrice.toFixed(2)}</span>
+                  <span class="text-[11px] px-1.5 py-0.5 rounded ${
+                    availableQty > 3 ? "bg-slate-100 text-slate-600" : availableQty > 0 ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-700"
+                  }">${availableQty} left</span>
+                </div>
+              </div>
+            </button>
+          `);
+        });
+      });
+
+      const grid = document.getElementById("product-grid");
+      grid.innerHTML = cards.length > 0
+        ? cards.join("")
+        : `<div class="col-span-full bg-white p-6 rounded-xl border border-slate-200 text-center text-xs text-slate-400">No matching batches found.</div>`;
     }
 
-    // CART & FIFO BATCH ALLOCATION
-    function addProductToCart(productId) {
-      const product = state.products.find(p => p.id === productId);
+    // CART & EXPLICIT BATCH ALLOCATION
+    function addBatchToCart(batchId) {
+      const batch = state.batches.find(b => b.id === batchId);
+      if (!batch || batch.is_spoiled) return;
+
+      const product = state.products.find(p => p.id === batch.product_id);
       if (!product) return;
 
-      const activeBatches = getProductActiveBatches(productId);
-      let chosenBatch = null;
+      const alreadyInCart = state.cart
+        .filter(item => item.batchId === batch.id)
+        .reduce((sum, item) => sum + item.qty, 0);
 
-      for (const batch of activeBatches) {
-        const alreadyInCart = state.cart
-          .filter(item => item.batchId === batch.id)
-          .reduce((sum, item) => sum + item.qty, 0);
-        if (batch.quantity_remaining > alreadyInCart) {
-          chosenBatch = batch;
-          break;
-        }
-      }
-
-      if (!chosenBatch) {
-        alert("No more remaining stock available for this product.");
+      if (batch.quantity_remaining <= alreadyInCart) {
+        alert("No more remaining stock available in this batch.");
         return;
       }
 
       const pfandUnit = state.pfandRates[product.pfand_type] || 0;
-      const existingLine = state.cart.find(item => item.batchId === chosenBatch.id && !item.isFree);
+      const expFormatted = formatExpiryDate(batch.expiry_date);
+      const existingLine = state.cart.find(item => item.batchId === batch.id && !item.isFree);
 
       if (existingLine) {
         existingLine.qty += 1;
       } else {
         state.cart.push({
-          batchId: chosenBatch.id,
+          batchId: batch.id,
           productId: product.id,
-          label: `${formatProductLabel(product)} (${chosenBatch.expiry_date})`,
-          unitPrice: parseFloat(chosenBatch.sell_unit_price),
+          label: `${formatProductLabel(product)} (${expFormatted})`,
+          unitPrice: parseFloat(batch.sell_unit_price),
           pfandUnit: pfandUnit,
           qty: 1,
           isFree: false
         });
       }
       renderCart();
+      renderProductGrid();
     }
 
     function toggleFreeReward(index) {
@@ -1128,13 +1304,17 @@
     function removeCartItem(index) {
       state.cart.splice(index, 1);
       renderCart();
+      renderProductGrid();
     }
 
     function clearCart() {
       state.cart = [];
       state.pfandReturns = { "Single": 0, "Multi": 0, "Multi Mio/Cola": 0, "Crate": 0 };
+      const tipInput = document.getElementById("tip-amount");
+      if (tipInput) tipInput.value = "";
       renderPfandReturnControls();
       renderCart();
+      if (state.role === "cashier") renderProductGrid();
     }
 
     function renderPfandReturnControls() {
@@ -1193,18 +1373,13 @@
       const banner = document.getElementById("loyalty-banner");
       const hint = document.getElementById("stamp-eligibility-hint");
 
-      if (eligible) {
-        banner.innerHTML = (typeof getLoyaltyBannerHtml === "function")
-          ? getLoyaltyBannerHtml()
-          : `<span><strong>★ 5 Stamps Reached!</strong> Tap <b>🎁 Free</b> on 1 item below.</span>`;
-      }
       banner.classList.toggle("hidden", !eligible);
 
       if (!cust) {
         hint.textContent = "Walk-in customer — no stamps tracked.";
         hint.className = "mt-1 text-[11px] text-slate-500";
       } else if (eligible) {
-        hint.textContent = "Reward unlocked: 1 item can be redeemed with 🎁 Free (resets stamps to 0).";
+        hint.textContent = "Reward unlocked: 1 item can be redeemed with 🎁 Free (100% free incl. Pfand; resets stamps to 0).";
         hint.className = "mt-1 text-[11px] font-semibold text-amber-800";
       } else if (state.saleType === "Private Order") {
         hint.textContent = `Private Order: earns +1 stamp per order (${cust.visit_count} → ${cust.visit_count + 1}/5), even if stamped today.`;
@@ -1249,22 +1424,18 @@
 
       const cartEl = document.getElementById("cart-items");
       if (state.cart.length === 0) {
-        cartEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-8">Cart is empty. Tap an item to add.</p>`;
+        cartEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-8">Cart is empty. Tap a batch button to add.</p>`;
       } else {
         cartEl.innerHTML = state.cart.map((item, idx) => {
           const lineItemPrice = item.isFree ? 0 : item.unitPrice * item.qty;
-          const rewardPfandUnit = (typeof getRewardPfandUnit === "function") ? getRewardPfandUnit(item) : 0;
-          const linePfandPrice = item.isFree ? (rewardPfandUnit * item.qty) : (item.pfandUnit * item.qty);
-          const freeCaption = (typeof getRewardLineCaption === "function")
-            ? getRewardLineCaption(item)
-            : "🎁 FREE LOYALTY REWARD (€0.00)";
+          const linePfandPrice = item.isFree ? 0 : item.pfandUnit * item.qty;
 
           return `
             <div class="flex items-center justify-between gap-2 p-2 rounded-lg ${item.isFree ? "bg-amber-50 border border-amber-300" : "bg-slate-50"}">
               <div class="min-w-0 flex-1">
                 <div class="text-xs font-bold text-slate-800 truncate">${item.qty}x ${item.label}</div>
                 <div class="text-[11px] text-slate-500">
-                  ${item.isFree ? freeCaption : `Item €${lineItemPrice.toFixed(2)} + Pfand €${linePfandPrice.toFixed(2)}`}
+                  ${item.isFree ? "🎁 FREE LOYALTY REWARD (€0.00 incl. Pfand)" : `Item €${lineItemPrice.toFixed(2)} + Pfand €${linePfandPrice.toFixed(2)}`}
                 </div>
               </div>
               <div class="flex items-center gap-1 shrink-0">
@@ -1283,10 +1454,7 @@
       let itemsTotal = 0;
       let pfandSold = 0;
       state.cart.forEach(item => {
-        if (item.isFree) {
-          const rewardPfandUnit = (typeof getRewardPfandUnit === "function") ? getRewardPfandUnit(item) : 0;
-          pfandSold += rewardPfandUnit * item.qty;
-        } else {
+        if (!item.isFree) {
           itemsTotal += item.unitPrice * item.qty;
           pfandSold += item.pfandUnit * item.qty;
         }
@@ -1298,17 +1466,36 @@
       });
 
       const netTotal = itemsTotal + pfandSold - pfandRefunded;
+      const tipVal = Math.max(0, parseFloat(document.getElementById("tip-amount")?.value) || 0);
 
       document.getElementById("sum-items").textContent = `€${itemsTotal.toFixed(2)}`;
       document.getElementById("sum-pfand-sold").textContent = `+€${pfandSold.toFixed(2)}`;
       document.getElementById("sum-pfand-ret").textContent = `-€${pfandRefunded.toFixed(2)}`;
       document.getElementById("sum-net").textContent = `€${netTotal.toFixed(2)}`;
+
+      const tipNote = document.getElementById("tip-collected-note");
+      if (tipVal > 0) {
+        document.getElementById("sum-with-tip").textContent = `€${(netTotal + tipVal).toFixed(2)}`;
+        tipNote.classList.remove("hidden");
+      } else {
+        tipNote.classList.add("hidden");
+      }
     }
 
     // COMPLETE CHECKOUT
     // Shop: max 1 stamp per calendar day | Private Order: 1 stamp per order
+    // Rewards: 100% free (drink €0.00 + Pfand €0.00)
+    // Tips: logged separately in `tips` table + added to chosen account in `ledger`
     async function completeSale(paymentMethod) {
       const hasReturnedPfand = Object.values(state.pfandReturns).some(q => q > 0);
+      const rawTip = parseFloat(document.getElementById("tip-amount")?.value) || 0;
+      const tipAmount = rawTip > 0 ? parseFloat(rawTip.toFixed(2)) : 0;
+
+      if (rawTip < 0) {
+        alert("Tip amount cannot be negative.");
+        return;
+      }
+
       if (state.cart.length === 0 && !hasReturnedPfand) {
         alert("Nothing in cart or Pfand returns to process.");
         return;
@@ -1322,9 +1509,7 @@
       const snapshotItems = state.cart.map(item => {
         if (item.isFree) {
           freeItemUsed = true;
-          const rewardPfandUnit = (typeof getRewardPfandUnit === "function") ? getRewardPfandUnit(item) : 0;
-          pfandSold += rewardPfandUnit * item.qty;
-          return { ...item, pfandChargedUnit: rewardPfandUnit };
+          return { ...item, pfandChargedUnit: 0 };
         } else {
           itemsTotal += item.unitPrice * item.qty;
           pfandSold += item.pfandUnit * item.qty;
@@ -1381,6 +1566,24 @@
         }]);
       }
 
+      if (tipAmount > 0) {
+        const { error: tipErr } = await db.from("tips").insert([{
+          sale_id: saleId,
+          payment_method: paymentMethod,
+          amount: tipAmount
+        }]);
+        if (tipErr) {
+          alert("Sale saved, but error logging tip: " + tipErr.message);
+        } else {
+          await db.from("ledger").insert([{
+            account: paymentMethod,
+            amount: tipAmount,
+            reason: `Customer Tip (Receipt #${saleId})`,
+            reference_sale_id: saleId
+          }]);
+        }
+      }
+
       if (custId && state.cart.length > 0) {
         const cust = state.customers.find(c => c.id === custId);
         if (cust) {
@@ -1422,12 +1625,13 @@
       await refreshAllData();
 
       const toast = document.getElementById("last-sale-toast");
-      document.getElementById("last-sale-toast-label").textContent = `✅ Receipt #${saleId} (€${netTotal.toFixed(2)}) saved!`;
+      const tipTag = tipAmount > 0 ? ` + €${tipAmount.toFixed(2)} tip` : "";
+      document.getElementById("last-sale-toast-label").textContent = `✅ Receipt #${saleId} (€${netTotal.toFixed(2)}${tipTag}) saved!`;
       document.getElementById("last-sale-receipt-btn").onclick = () => openTextReceipt(saleId);
       toast.classList.remove("hidden");
     }
 
-    // TEXTUAL RECEIPT GENERATION
+    // TEXTUAL RECEIPT GENERATION (Excludes tips)
     function buildTextReceipt(sale) {
       const dateStr = new Date(sale.created_at).toLocaleString("de-DE", {
         day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
@@ -1608,7 +1812,7 @@
           }).join("");
 
         return `
-          <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-2.5">
+          <div id="sale-card-${s.id}" class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-2.5 transition-all">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="font-extrabold text-sm text-slate-900">Receipt #${s.id}</span>
@@ -1640,11 +1844,48 @@
       }).join("");
     }
 
+    async function goToSaleFromTip(saleId) {
+      if (state.role !== "cashier" || !saleId) return;
+
+      // Ensure the receipt is in state.sales even if older than the last 50 loaded
+      if (!state.sales.some(s => s.id === saleId)) {
+        const { data: olderSale } = await db.from("sales").select("*").eq("id", saleId).maybeSingle();
+        if (olderSale) {
+          state.sales.unshift(olderSale);
+        }
+      }
+
+      state.historyFilter = "All";
+      ["All", "Shop", "Private Order"].forEach(f => {
+        document.getElementById(`hist-filter-${f}`).className = f === "All"
+          ? "px-2.5 py-1 rounded-md bg-white shadow text-slate-900"
+          : "px-2.5 py-1 rounded-md text-slate-500";
+      });
+      const searchEl = document.getElementById("history-search");
+      if (searchEl) searchEl.value = "";
+
+      switchTab("history");
+      renderSalesHistory();
+
+      setTimeout(() => {
+        const card = document.getElementById(`sale-card-${saleId}`);
+        if (card) {
+          card.scrollIntoView({ behavior: "smooth", block: "center" });
+          card.classList.add("ring-2", "ring-pink-500", "bg-pink-50");
+          setTimeout(() => {
+            card.classList.remove("ring-2", "ring-pink-500", "bg-pink-50");
+          }, 3000);
+        } else {
+          alert(`Receipt #${saleId} could not be found (it may have been deleted).`);
+        }
+      }, 60);
+    }
+
     async function undoSale(saleId) {
       const sale = state.sales.find(s => s.id === saleId);
       if (!sale) return;
 
-      const msg = `Undo and permanently delete Receipt #${saleId} (€${parseFloat(sale.net_total).toFixed(2)} via ${sale.payment_method})?\n\nThis will automatically:\n• Put sold items back into batch stock\n• Subtract returned Pfand from empty stock\n• Reverse the ${sale.payment_method} balance change\n• Revert customer loyalty stamp if applicable`;
+      const msg = `Undo and permanently delete Receipt #${saleId} (€${parseFloat(sale.net_total).toFixed(2)} via ${sale.payment_method})?\n\nThis will automatically:\n• Put sold items back into batch stock\n• Subtract returned Pfand from empty stock\n• Reverse the ${sale.payment_method} balance change (including any tip)\n• Remove any linked tip log entry\n• Revert customer loyalty stamp if applicable`;
       if (!confirm(msg)) return;
 
       setSyncStatus("Undoing...", "amber");
@@ -1751,7 +1992,7 @@
     async function submitRestock() {
       const product_id = parseInt(document.getElementById("restock-product").value);
       const qty = parseInt(document.getElementById("restock-qty").value);
-      const expiry_date = document.getElementById("restock-expiry").value || "2099-12";
+      const expiry_date = document.getElementById("restock-expiry").value || "2099-12-31";
       const buy_unit_price = parseFloat(document.getElementById("restock-buy").value) || 0;
       const sell_unit_price = parseFloat(document.getElementById("restock-sell").value) || 0;
       const payAccount = document.getElementById("restock-pay").value;
@@ -1794,7 +2035,6 @@
 
     function renderBatchesTable() {
       const active = state.batches.filter(b => b.quantity_remaining > 0 && !b.is_spoiled);
-      const currentMonth = new Date().toISOString().slice(0, 7);
       const isCashier = state.role === "cashier";
 
       if (active.length === 0) {
@@ -1805,7 +2045,20 @@
       document.getElementById("batches-table-body").innerHTML = active.map(b => {
         const prod = state.products.find(p => p.id === b.product_id);
         const pfandVal = prod ? (state.pfandRates[prod.pfand_type] || 0) : 0;
-        const isExpired = b.expiry_date <= currentMonth;
+        const expInfo = getExpiryStatus(b.expiry_date);
+
+        const rowClass = expInfo.tier === "maroon"
+          ? "expiry-maroon-row"
+          : expInfo.tier === "yellow"
+          ? "expiry-yellow-row"
+          : "";
+
+        const badgeClass = expInfo.tier === "maroon"
+          ? "expiry-maroon-badge"
+          : expInfo.tier === "yellow"
+          ? "expiry-yellow-badge"
+          : "bg-emerald-100 text-emerald-800";
+
         const addedStr = b.created_at
           ? new Date(b.created_at).toLocaleString("de-DE", {
               day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
@@ -1813,10 +2066,15 @@
           : "—";
 
         return `
-          <tr class="${isExpired ? "bg-rose-50" : ""}">
+          <tr class="${rowClass}">
             <td class="py-2 px-2 font-medium">${prod ? formatProductLabel(prod) : "Unknown"}</td>
             <td class="py-2 px-2 text-xs text-slate-500 whitespace-nowrap">${addedStr}</td>
-            <td class="py-2 px-2 font-semibold ${isExpired ? "text-rose-600" : ""}">${b.expiry_date}</td>
+            <td class="py-2 px-2 whitespace-nowrap">
+              <div class="font-semibold text-xs">${expInfo.formatted}</div>
+              <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-bold ${badgeClass}">
+                ${expInfo.label}
+              </span>
+            </td>
             <td class="py-2 px-2 font-bold">${b.quantity_remaining} / ${b.quantity_bought}</td>
             <td class="py-2 px-2 text-slate-500">€${parseFloat(b.buy_unit_price).toFixed(2)}</td>
             <td class="py-2 px-2 font-semibold">€${parseFloat(b.sell_unit_price).toFixed(2)} <span class="text-xs text-slate-400">(+€${pfandVal.toFixed(2)})</span></td>
@@ -1840,10 +2098,17 @@
       if (!batch) return;
       const prod = state.products.find(p => p.id === batch.product_id);
 
+      let dateVal = batch.expiry_date || "";
+      if (dateVal.length === 7) {
+        const [y, m] = dateVal.split("-").map(Number);
+        const lastDay = new Date(y, m, 0).getDate();
+        dateVal = `${y}-${String(m).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+      }
+
       document.getElementById("edit-batch-id").value = batch.id;
       document.getElementById("edit-batch-title").textContent = prod ? formatProductLabel(prod) : "Batch #" + batch.id;
       document.getElementById("edit-batch-remaining").value = batch.quantity_remaining;
-      document.getElementById("edit-batch-expiry").value = batch.expiry_date;
+      document.getElementById("edit-batch-expiry").value = dateVal;
       document.getElementById("edit-batch-buy").value = parseFloat(batch.buy_unit_price).toFixed(2);
       document.getElementById("edit-batch-sell").value = parseFloat(batch.sell_unit_price).toFixed(2);
       document.getElementById("edit-batch-modal").classList.remove("hidden");
@@ -1876,7 +2141,7 @@
     async function saveBatchEdit() {
       const id = parseInt(document.getElementById("edit-batch-id").value);
       const quantity_remaining = parseInt(document.getElementById("edit-batch-remaining").value);
-      const expiry_date = document.getElementById("edit-batch-expiry").value || "2099-12";
+      const expiry_date = document.getElementById("edit-batch-expiry").value || "2099-12-31";
       const buy_unit_price = parseFloat(document.getElementById("edit-batch-buy").value) || 0;
       const sell_unit_price = parseFloat(document.getElementById("edit-batch-sell").value) || 0;
 
@@ -2132,7 +2397,7 @@
       await refreshAllData();
     }
 
-    // PFAND POOL & MANUAL LEDGER
+    // PFAND POOL, TIPS LOG & MANUAL LEDGER
     function renderPfandPool() {
       let grandTotal = 0;
       const isCashier = state.role === "cashier";
@@ -2157,6 +2422,41 @@
 
       document.getElementById("pfand-pool-list").innerHTML = rows;
       document.getElementById("pfand-pool-total").textContent = `Total Value: €${grandTotal.toFixed(2)}`;
+    }
+
+    function renderTipsTable() {
+      const tbody = document.getElementById("tips-table-body");
+      const badge = document.getElementById("tips-total-badge");
+      const isCashier = state.role === "cashier";
+
+      const totalTips = state.tips.reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
+      badge.textContent = `Total Tips (Last 50): €${totalTips.toFixed(2)}`;
+
+      if (state.tips.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-4 text-center text-xs text-slate-400">No tips recorded yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = state.tips.map(t => {
+        const dateStr = new Date(t.created_at).toLocaleString("de-DE", {
+          day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+        });
+        const amt = parseFloat(t.amount || 0);
+        const saleLink = t.sale_id
+          ? (isCashier
+              ? `<button onclick="goToSaleFromTip(${t.sale_id})" class="px-2 py-0.5 rounded bg-pink-100 hover:bg-pink-200 text-pink-800 text-xs font-bold underline">Receipt #${t.sale_id} →</button>`
+              : `<span class="text-xs font-semibold text-slate-600">Receipt #${t.sale_id}</span>`)
+          : `<span class="text-xs text-slate-400">—</span>`;
+
+        return `
+          <tr>
+            <td class="py-2 px-2 text-xs text-slate-500">${dateStr}</td>
+            <td class="py-2 px-2">${saleLink}</td>
+            <td class="py-2 px-2 font-semibold text-xs">${t.payment_method}</td>
+            <td class="py-2 px-2 text-right font-bold text-pink-700">+€${amt.toFixed(2)}</td>
+          </tr>
+        `;
+      }).join("");
     }
 
     async function redeemPfandPool(type, qty, totalVal) {
