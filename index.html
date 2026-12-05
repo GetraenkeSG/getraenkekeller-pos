@@ -8,7 +8,6 @@
   <meta name="theme-color" content="#020617" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
     html.dark { color-scheme: dark; }
     html.dark body, html.dark .bg-slate-100 { background-color: #020617 !important; color: #f1f5f9 !important; }
@@ -32,7 +31,7 @@
     html.dark .border-slate-100, html.dark .border-slate-200 { border-color: #1e293b !important; }
     html.dark .border-slate-300 { border-color: #334155 !important; }
     html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #1e293b !important; }
-    html.dark input, html.dark select { background-color: #020617 !important; color: #f1f5f9 !important; border-color: #334155 !important; }
+    html.dark input, html.dark select, html.dark pre { background-color: #020617 !important; color: #f1f5f9 !important; border-color: #334155 !important; }
     html.dark input::placeholder { color: #64748b !important; }
     html.dark .bg-amber-50 { background-color: rgba(120, 53, 15, 0.35) !important; }
     html.dark .bg-amber-100 { background-color: rgba(120, 53, 15, 0.5) !important; }
@@ -41,8 +40,10 @@
     html.dark .bg-rose-50 { background-color: rgba(136, 19, 55, 0.3) !important; }
     html.dark .bg-rose-100 { background-color: rgba(136, 19, 55, 0.45) !important; }
     html.dark .border-rose-200 { border-color: rgba(225, 29, 72, 0.45) !important; }
+    html.dark .bg-emerald-50 { background-color: rgba(6, 78, 59, 0.35) !important; }
     html.dark .bg-emerald-100 { background-color: rgba(6, 78, 59, 0.5) !important; }
     html.dark .text-emerald-800 { color: #6ee7b7 !important; }
+    html.dark .border-emerald-300 { border-color: rgba(16, 185, 129, 0.45) !important; }
     html.dark .bg-sky-100 { background-color: rgba(12, 74, 110, 0.5) !important; }
     html.dark .text-sky-900, html.dark .text-sky-800 { color: #7dd3fc !important; }
     html.dark .bg-purple-100 { background-color: rgba(88, 28, 135, 0.5) !important; }
@@ -156,15 +157,22 @@
     </div>
   </div>
 
-  <!-- CAMERA SCANNER MODAL -->
-  <div id="scanner-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl max-w-sm w-full p-4 shadow-xl">
-      <div class="flex justify-between items-center mb-2">
-        <h3 id="scanner-title" class="font-bold text-slate-800">📷 Scan Product Barcode</h3>
-        <button onclick="stopScanner()" class="text-slate-500 hover:text-slate-800 font-bold text-lg px-2">✕</button>
+  <!-- TEXTUAL RECEIPT MODAL -->
+  <div id="receipt-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-3">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+        <h3 id="receipt-modal-title" class="font-bold text-slate-800">📄 Text Receipt</h3>
+        <button onclick="closeReceiptModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
       </div>
-      <div id="qr-reader" class="w-full overflow-hidden rounded-lg bg-black"></div>
-      <p class="text-xs text-slate-500 mt-2 text-center">Point your phone camera at the EAN barcode.</p>
+      <pre id="receipt-text-content" class="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono whitespace-pre-wrap overflow-x-auto max-h-[60vh] leading-relaxed text-slate-800"></pre>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="btn-copy-receipt" onclick="copyReceiptText()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
+          📋 Copy Text
+        </button>
+        <button onclick="closeReceiptModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600">
+          Close
+        </button>
+      </div>
     </div>
   </div>
 
@@ -249,18 +257,9 @@
           </select>
         </div>
       </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Default Sell €</label>
-          <input id="edit-prod-price" type="number" step="0.01" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Barcode (Optional)</label>
-          <div class="flex gap-1">
-            <input id="edit-prod-barcode" type="text" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm" />
-            <button onclick="startScanner('edit_product')" type="button" class="px-2.5 bg-slate-200 rounded-lg text-sm">📷</button>
-          </div>
-        </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Default Sell € (excl. Pfand)</label>
+        <input id="edit-prod-price" type="number" step="0.01" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeEditProductModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600">Cancel</button>
@@ -301,14 +300,7 @@
     <section class="lg:col-span-7 space-y-4">
       <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex gap-2">
         <input id="product-search" type="text" oninput="renderProductGrid()" placeholder="🔍 Search drink or snack..."
-          class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-        <button onclick="startScanner('sale')" class="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 shrink-0">
-          📷 Scan
-        </button>
-        <button onclick="startScanner('return')" title="Return unopened product back to stock"
-          class="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-3 py-2 rounded-lg text-xs font-semibold shrink-0">
-          ↩️ Return Item
-        </button>
+          class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
       </div>
 
       <div id="category-pills" class="flex gap-1.5 overflow-x-auto pb-1 text-xs font-semibold"></div>
@@ -326,6 +318,14 @@
     <!-- RIGHT COLUMN: CART, LOYALTY & PAYMENT -->
     <section class="lg:col-span-5">
       <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 sticky top-28 space-y-3.5">
+        <!-- Last Sale Receipt Quick Banner -->
+        <div id="last-sale-toast" class="hidden p-2.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs flex items-center justify-between gap-2">
+          <span id="last-sale-toast-label" class="font-bold">✅ Sale saved!</span>
+          <button id="last-sale-receipt-btn" type="button" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold shrink-0">
+            📄 Text Receipt
+          </button>
+        </div>
+
         <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
           <div class="flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
             <button onclick="setSaleType('Shop')" id="type-Shop" class="px-2.5 py-1 rounded-md bg-white shadow text-slate-900">Shop</button>
@@ -335,17 +335,18 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-500 mb-1">Customer (Loyalty: 5 Visits / Days = 1 Free Item)</label>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Customer (Loyalty: 5 Stamps = 1 Free Drink)</label>
           <select id="customer-select" onchange="updateCustomerBanner()" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
             <option value="">Walk-in Customer (No Loyalty)</option>
           </select>
+          <p id="stamp-eligibility-hint" class="mt-1 text-[11px] text-slate-500">Walk-in customer — no stamps tracked.</p>
           <div id="loyalty-banner" class="hidden mt-2 p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-center justify-between">
             <span><strong>★ 5 Stamps Reached!</strong> Tap <b>🎁 Free</b> on 1 item below.</span>
           </div>
         </div>
 
         <div class="border-t border-b border-slate-200 py-2 min-h-[140px] max-h-[260px] overflow-y-auto space-y-2" id="cart-items">
-          <p class="text-xs text-slate-400 text-center py-8">Cart is empty. Tap or scan an item.</p>
+          <p class="text-xs text-slate-400 text-center py-8">Cart is empty. Tap an item to add.</p>
         </div>
 
         <div class="space-y-1 text-sm">
@@ -389,8 +390,8 @@
   <main id="view-history" class="hidden max-w-6xl mx-auto px-3 pt-4 space-y-4">
     <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 class="font-bold text-base text-slate-800">🧾 Recent Sales & Receipts</h2>
-        <p class="text-xs text-slate-500">Inspect itemized transactions or undo mistaken sales (restores stock, Pfand, loyalty & balances).</p>
+        <h2 class="font-bold text-base text-slate-800">🧾 Recent Sales & Receipts (Last 50)</h2>
+        <p class="text-xs text-slate-500">Generate text receipts or undo mistaken sales (restores stock, Pfand, loyalty & balances).</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <div class="flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
@@ -498,18 +499,9 @@
             </select>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Default Sell € (excl. Pfand)</label>
-            <input id="new-price" type="number" step="0.01" placeholder="1.05" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Barcode (Optional)</label>
-            <div class="flex gap-1">
-              <input id="new-barcode" type="text" placeholder="Scan or type" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm" />
-              <button onclick="startScanner('new_product')" type="button" class="px-2.5 bg-slate-200 rounded-lg text-sm">📷</button>
-            </div>
-          </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Default Sell € (excl. Pfand)</label>
+          <input id="new-price" type="number" step="0.01" placeholder="1.05" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
         </div>
         <button onclick="submitNewProduct()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg text-sm">
           Create Product
@@ -530,6 +522,7 @@
           <thead>
             <tr class="border-b border-slate-200 text-xs text-slate-500 uppercase">
               <th class="py-2 px-2">Product</th>
+              <th class="py-2 px-2">Added On</th>
               <th class="py-2 px-2">Expiry</th>
               <th class="py-2 px-2">Remaining</th>
               <th class="py-2 px-2">Buy €</th>
@@ -560,7 +553,6 @@
               <th class="py-2 px-2">Category</th>
               <th class="py-2 px-2">Pfand</th>
               <th class="py-2 px-2">Default Sell €</th>
-              <th class="py-2 px-2">Barcode</th>
               <th class="py-2 px-2 text-right cashier-only-col">Actions</th>
             </tr>
           </thead>
@@ -646,6 +638,32 @@
     const CASHIER_EMAIL = "cashier@getraenkekeller.local";
     const PERSONNEL_EMAIL = "personnel@getraenkekeller.local";
 
+    // =========================================================================
+    // BEGIN: LOYALTY REWARD CHARGES PFAND (Isolated Block)
+    // To revert rewards to 100% free (including Pfand), delete everything
+    // between BEGIN and END. The rest of the app will automatically fall back
+    // to €0.00 Pfand on rewarded items.
+    // =========================================================================
+    const CHARGE_PFAND_ON_REWARD = true;
+
+    function getRewardPfandUnit(item) {
+      return CHARGE_PFAND_ON_REWARD ? (parseFloat(item.pfandUnit) || 0) : 0;
+    }
+
+    function getRewardLineCaption(item) {
+      const pfandTotal = getRewardPfandUnit(item) * item.qty;
+      return pfandTotal > 0
+        ? `🎁 FREE REWARD (Drink €0.00 + €${pfandTotal.toFixed(2)} Pfand)`
+        : `🎁 FREE LOYALTY REWARD (€0.00)`;
+    }
+
+    function getLoyaltyBannerHtml() {
+      return `<span><strong>★ 5 Stamps Reached!</strong> Tap <b>🎁 Free</b> on 1 item (drink is free; Pfand still applies).</span>`;
+    }
+    // =========================================================================
+    // END: LOYALTY REWARD CHARGES PFAND
+    // =========================================================================
+
     let db = null;
     let state = {
       role: "customer", // 'customer' | 'personnel' | 'cashier'
@@ -664,9 +682,6 @@
       cart: [],
       pfandReturns: { "Single": 0, "Multi": 0, "Multi Mio/Cola": 0, "Crate": 0 }
     };
-
-    let html5QrCode = null;
-    let scanMode = "sale";
 
     // THEME TOGGLE (DARK / LIGHT)
     function applyTheme(isDark) {
@@ -810,6 +825,7 @@
 
     async function logoutStaff() {
       clearCart();
+      document.getElementById("last-sale-toast").classList.add("hidden");
       await db.auth.signOut();
       applyRoleFromSession(null);
       await refreshAllData();
@@ -1014,7 +1030,7 @@
       const filtered = state.products.filter(p => {
         const matchCat = state.selectedCategory === "All" || p.category === state.selectedCategory;
         const label = formatProductLabel(p).toLowerCase();
-        const matchText = !q || label.includes(q) || (p.barcode && p.barcode.includes(q));
+        const matchText = !q || label.includes(q);
         return matchCat && matchText;
       });
 
@@ -1142,6 +1158,25 @@
       renderCart();
     }
 
+    function getLocalDateKey(dateInput = new Date()) {
+      const d = new Date(dateInput);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function hasShopPurchaseToday(custId) {
+      const todayKey = getLocalDateKey(new Date());
+      return state.sales.some(s =>
+        s.customer_id === custId &&
+        (s.sale_type || "Shop") === "Shop" &&
+        getLocalDateKey(s.created_at) === todayKey &&
+        Array.isArray(s.details?.items) &&
+        s.details.items.length > 0
+      );
+    }
+
     function renderCustomers() {
       const sel = document.getElementById("customer-select");
       const currentVal = sel.value;
@@ -1155,7 +1190,33 @@
       const custId = parseInt(document.getElementById("customer-select").value);
       const cust = state.customers.find(c => c.id === custId);
       const eligible = cust && cust.visit_count >= 5;
-      document.getElementById("loyalty-banner").classList.toggle("hidden", !eligible);
+      const banner = document.getElementById("loyalty-banner");
+      const hint = document.getElementById("stamp-eligibility-hint");
+
+      if (eligible) {
+        banner.innerHTML = (typeof getLoyaltyBannerHtml === "function")
+          ? getLoyaltyBannerHtml()
+          : `<span><strong>★ 5 Stamps Reached!</strong> Tap <b>🎁 Free</b> on 1 item below.</span>`;
+      }
+      banner.classList.toggle("hidden", !eligible);
+
+      if (!cust) {
+        hint.textContent = "Walk-in customer — no stamps tracked.";
+        hint.className = "mt-1 text-[11px] text-slate-500";
+      } else if (eligible) {
+        hint.textContent = "Reward unlocked: 1 item can be redeemed with 🎁 Free (resets stamps to 0).";
+        hint.className = "mt-1 text-[11px] font-semibold text-amber-800";
+      } else if (state.saleType === "Private Order") {
+        hint.textContent = `Private Order: earns +1 stamp per order (${cust.visit_count} → ${cust.visit_count + 1}/5), even if stamped today.`;
+        hint.className = "mt-1 text-[11px] font-semibold text-emerald-700";
+      } else if (hasShopPurchaseToday(cust.id)) {
+        hint.textContent = `Shop rule: already stamped today (${cust.visit_count}/5). No extra stamp for additional Shop orders today.`;
+        hint.className = "mt-1 text-[11px] text-slate-500";
+      } else {
+        hint.textContent = `Shop rule: first Shop purchase today — earns +1 stamp (${cust.visit_count} → ${cust.visit_count + 1}/5).`;
+        hint.className = "mt-1 text-[11px] font-semibold text-emerald-700";
+      }
+
       renderCart();
     }
 
@@ -1178,6 +1239,7 @@
           ? "px-2.5 py-1 rounded-md bg-white shadow text-slate-900"
           : "px-2.5 py-1 rounded-md text-slate-500";
       });
+      updateCustomerBanner();
     }
 
     function renderCart() {
@@ -1187,17 +1249,22 @@
 
       const cartEl = document.getElementById("cart-items");
       if (state.cart.length === 0) {
-        cartEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-8">Cart is empty. Tap or scan an item.</p>`;
+        cartEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-8">Cart is empty. Tap an item to add.</p>`;
       } else {
         cartEl.innerHTML = state.cart.map((item, idx) => {
           const lineItemPrice = item.isFree ? 0 : item.unitPrice * item.qty;
-          const linePfandPrice = item.isFree ? 0 : item.pfandUnit * item.qty;
+          const rewardPfandUnit = (typeof getRewardPfandUnit === "function") ? getRewardPfandUnit(item) : 0;
+          const linePfandPrice = item.isFree ? (rewardPfandUnit * item.qty) : (item.pfandUnit * item.qty);
+          const freeCaption = (typeof getRewardLineCaption === "function")
+            ? getRewardLineCaption(item)
+            : "🎁 FREE LOYALTY REWARD (€0.00)";
+
           return `
             <div class="flex items-center justify-between gap-2 p-2 rounded-lg ${item.isFree ? "bg-amber-50 border border-amber-300" : "bg-slate-50"}">
               <div class="min-w-0 flex-1">
                 <div class="text-xs font-bold text-slate-800 truncate">${item.qty}x ${item.label}</div>
                 <div class="text-[11px] text-slate-500">
-                  ${item.isFree ? "🎁 FREE LOYALTY REWARD (€0.00)" : `Item €${lineItemPrice.toFixed(2)} + Pfand €${linePfandPrice.toFixed(2)}`}
+                  ${item.isFree ? freeCaption : `Item €${lineItemPrice.toFixed(2)} + Pfand €${linePfandPrice.toFixed(2)}`}
                 </div>
               </div>
               <div class="flex items-center gap-1 shrink-0">
@@ -1216,7 +1283,10 @@
       let itemsTotal = 0;
       let pfandSold = 0;
       state.cart.forEach(item => {
-        if (!item.isFree) {
+        if (item.isFree) {
+          const rewardPfandUnit = (typeof getRewardPfandUnit === "function") ? getRewardPfandUnit(item) : 0;
+          pfandSold += rewardPfandUnit * item.qty;
+        } else {
           itemsTotal += item.unitPrice * item.qty;
           pfandSold += item.pfandUnit * item.qty;
         }
@@ -1235,15 +1305,8 @@
       document.getElementById("sum-net").textContent = `€${netTotal.toFixed(2)}`;
     }
 
-    function getLocalDateKey(dateInput = new Date()) {
-      const d = new Date(dateInput);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
-    }
-
-    // COMPLETE CHECKOUT (Max 1 Loyalty Stamp per Calendar Day)
+    // COMPLETE CHECKOUT
+    // Shop: max 1 stamp per calendar day | Private Order: 1 stamp per order
     async function completeSale(paymentMethod) {
       const hasReturnedPfand = Object.values(state.pfandReturns).some(q => q > 0);
       if (state.cart.length === 0 && !hasReturnedPfand) {
@@ -1256,12 +1319,16 @@
       let pfandSold = 0;
       let freeItemUsed = false;
 
-      state.cart.forEach(item => {
+      const snapshotItems = state.cart.map(item => {
         if (item.isFree) {
           freeItemUsed = true;
+          const rewardPfandUnit = (typeof getRewardPfandUnit === "function") ? getRewardPfandUnit(item) : 0;
+          pfandSold += rewardPfandUnit * item.qty;
+          return { ...item, pfandChargedUnit: rewardPfandUnit };
         } else {
           itemsTotal += item.unitPrice * item.qty;
           pfandSold += item.pfandUnit * item.qty;
+          return { ...item, pfandChargedUnit: item.pfandUnit };
         }
       });
 
@@ -1272,16 +1339,17 @@
 
       const netTotal = parseFloat((itemsTotal + pfandSold - pfandRefunded).toFixed(2));
       const custId = parseInt(document.getElementById("customer-select").value) || null;
+      const currentSaleType = state.saleType;
 
       const { data: saleData, error: saleErr } = await db.from("sales").insert([{
         customer_id: custId,
         payment_method: paymentMethod,
-        sale_type: state.saleType,
+        sale_type: currentSaleType,
         items_total: itemsTotal.toFixed(2),
         pfand_sold_total: pfandSold.toFixed(2),
         pfand_refunded_total: pfandRefunded.toFixed(2),
         net_total: netTotal.toFixed(2),
-        details: { items: state.cart, pfand_returns: state.pfandReturns }
+        details: { items: snapshotItems, pfand_returns: state.pfandReturns }
       }]).select();
 
       if (saleErr) { alert("Error saving sale: " + saleErr.message); return; }
@@ -1304,7 +1372,7 @@
       }
 
       if (netTotal !== 0) {
-        const reason = state.cart.length === 0 ? `Pfand Return #${saleId}` : `${state.saleType} #${saleId}`;
+        const reason = state.cart.length === 0 ? `Pfand Return #${saleId}` : `${currentSaleType} #${saleId}`;
         await db.from("ledger").insert([{
           account: paymentMethod,
           amount: netTotal,
@@ -1316,27 +1384,31 @@
       if (custId && state.cart.length > 0) {
         const cust = state.customers.find(c => c.id === custId);
         if (cust) {
-          const todayKey = getLocalDateKey(new Date());
-          const { data: custSales } = await db
-            .from("sales")
-            .select("id, created_at, details")
-            .eq("customer_id", custId)
-            .order("created_at", { ascending: false })
-            .limit(25);
-
-          const todaysItemSales = (custSales || []).filter(s =>
-            getLocalDateKey(s.created_at) === todayKey &&
-            Array.isArray(s.details?.items) &&
-            s.details.items.length > 0
-          );
-
-          const isFirstPurchaseToday = todaysItemSales.length <= 1;
           let nextCount = cust.visit_count;
 
           if (freeItemUsed) {
             nextCount = 0;
-          } else if (isFirstPurchaseToday) {
+          } else if (currentSaleType === "Private Order") {
             nextCount = cust.visit_count + 1;
+          } else {
+            const todayKey = getLocalDateKey(new Date());
+            const { data: custSales } = await db
+              .from("sales")
+              .select("id, created_at, sale_type, details")
+              .eq("customer_id", custId)
+              .order("created_at", { ascending: false })
+              .limit(30);
+
+            const todaysShopItemSales = (custSales || []).filter(s =>
+              (s.sale_type || "Shop") === "Shop" &&
+              getLocalDateKey(s.created_at) === todayKey &&
+              Array.isArray(s.details?.items) &&
+              s.details.items.length > 0
+            );
+
+            if (todaysShopItemSales.length <= 1) {
+              nextCount = cust.visit_count + 1;
+            }
           }
 
           if (nextCount !== cust.visit_count) {
@@ -1348,6 +1420,113 @@
       clearCart();
       document.getElementById("customer-select").value = "";
       await refreshAllData();
+
+      const toast = document.getElementById("last-sale-toast");
+      document.getElementById("last-sale-toast-label").textContent = `✅ Receipt #${saleId} (€${netTotal.toFixed(2)}) saved!`;
+      document.getElementById("last-sale-receipt-btn").onclick = () => openTextReceipt(saleId);
+      toast.classList.remove("hidden");
+    }
+
+    // TEXTUAL RECEIPT GENERATION
+    function buildTextReceipt(sale) {
+      const dateStr = new Date(sale.created_at).toLocaleString("de-DE", {
+        day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+      });
+      const cust = state.customers.find(c => c.id === sale.customer_id);
+      const items = (sale.details && sale.details.items) || [];
+      const pfandReturns = (sale.details && sale.details.pfand_returns) || {};
+
+      const lines = [
+        "========================================",
+        "            GETRÄNKEKELLER",
+        "========================================",
+        `Receipt:   #${sale.id}`,
+        `Date:      ${dateStr}`,
+        `Type:      ${sale.sale_type || "Shop"}`,
+        `Payment:   ${sale.payment_method}`
+      ];
+      if (cust) {
+        lines.push(`Customer:  ${cust.name} (${cust.visit_count}/5 stamps)`);
+      }
+      lines.push("----------------------------------------");
+
+      if (items.length === 0) {
+        lines.push("Pfand-only transaction");
+      } else {
+        items.forEach(item => {
+          const itemLineTotal = item.isFree ? 0 : (item.unitPrice * item.qty);
+          const chargedPfandUnit = item.pfandChargedUnit !== undefined
+            ? parseFloat(item.pfandChargedUnit)
+            : (item.isFree ? 0 : parseFloat(item.pfandUnit || 0));
+          const pfandLineTotal = chargedPfandUnit * item.qty;
+
+          lines.push(`${item.qty}x ${item.label}`);
+          if (item.isFree) {
+            lines.push(pfandLineTotal > 0
+              ? `   🎁 LOYALTY REWARD: €0.00 (+€${pfandLineTotal.toFixed(2)} Pfand)`
+              : `   🎁 LOYALTY REWARD: €0.00 (incl. Pfand)`
+            );
+          } else {
+            lines.push(`   Drink: €${itemLineTotal.toFixed(2)}  |  Pfand: +€${pfandLineTotal.toFixed(2)}`);
+          }
+        });
+      }
+
+      const returnedEntries = Object.entries(pfandReturns).filter(([_, qty]) => qty > 0);
+      if (returnedEntries.length > 0) {
+        lines.push("----------------------------------------");
+        lines.push("Returned Empty Pfand:");
+        returnedEntries.forEach(([type, qty]) => {
+          const rate = state.pfandRates[type] || 0;
+          lines.push(`- ${qty}x ${type}: -€${(qty * rate).toFixed(2)}`);
+        });
+      }
+
+      const net = parseFloat(sale.net_total);
+      lines.push("----------------------------------------");
+      lines.push(`Items Subtotal:      €${parseFloat(sale.items_total).toFixed(2)}`);
+      lines.push(`Pfand Charged:      +€${parseFloat(sale.pfand_sold_total).toFixed(2)}`);
+      lines.push(`Pfand Returned:     -€${parseFloat(sale.pfand_refunded_total).toFixed(2)}`);
+      lines.push("========================================");
+      lines.push(`NET TOTAL:           ${net >= 0 ? "" : "-"}€${Math.abs(net).toFixed(2)}`);
+      lines.push("========================================");
+      lines.push("      Thank you for your visit!");
+
+      return lines.join("\n");
+    }
+
+    function openTextReceipt(saleId) {
+      const sale = state.sales.find(s => s.id === saleId);
+      if (!sale) {
+        alert("Receipt not found in recent history.");
+        return;
+      }
+      document.getElementById("receipt-modal-title").textContent = `📄 Receipt #${sale.id}`;
+      document.getElementById("receipt-text-content").textContent = buildTextReceipt(sale);
+      const copyBtn = document.getElementById("btn-copy-receipt");
+      copyBtn.textContent = "📋 Copy Text";
+      document.getElementById("receipt-modal").classList.remove("hidden");
+    }
+
+    function closeReceiptModal() {
+      document.getElementById("receipt-modal").classList.add("hidden");
+    }
+
+    async function copyReceiptText() {
+      const text = document.getElementById("receipt-text-content").textContent;
+      const btn = document.getElementById("btn-copy-receipt");
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (_) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      btn.textContent = "✅ Copied!";
+      setTimeout(() => { btn.textContent = "📋 Copy Text"; }, 2000);
     }
 
     // SALES HISTORY & RECEIPT UNDO
@@ -1395,17 +1574,26 @@
         const pfandReturns = (s.details && s.details.pfand_returns) || {};
         const net = parseFloat(s.net_total);
 
-        const itemLines = items.map(item => `
-          <div class="flex justify-between text-xs py-0.5">
-            <span class="text-slate-700">
-              <strong>${item.qty}x</strong> ${item.label}
-              ${item.isFree ? `<span class="ml-1 px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">🎁 FREE REWARD</span>` : ""}
-            </span>
-            <span class="text-slate-600 font-medium">
-              ${item.isFree ? "€0.00" : `€${(item.unitPrice * item.qty).toFixed(2)} (+€${(item.pfandUnit * item.qty).toFixed(2)} Pfand)`}
-            </span>
-          </div>
-        `).join("");
+        const itemLines = items.map(item => {
+          const chargedPfandUnit = item.pfandChargedUnit !== undefined
+            ? parseFloat(item.pfandChargedUnit)
+            : (item.isFree ? 0 : parseFloat(item.pfandUnit || 0));
+          const linePfand = chargedPfandUnit * item.qty;
+
+          return `
+            <div class="flex justify-between text-xs py-0.5">
+              <span class="text-slate-700">
+                <strong>${item.qty}x</strong> ${item.label}
+                ${item.isFree ? `<span class="ml-1 px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">🎁 FREE REWARD</span>` : ""}
+              </span>
+              <span class="text-slate-600 font-medium">
+                ${item.isFree
+                  ? (linePfand > 0 ? `€0.00 (+€${linePfand.toFixed(2)} Pfand)` : "€0.00")
+                  : `€${(item.unitPrice * item.qty).toFixed(2)} (+€${linePfand.toFixed(2)} Pfand)`}
+              </span>
+            </div>
+          `;
+        }).join("");
 
         const pfandLines = Object.entries(pfandReturns)
           .filter(([_, qty]) => qty > 0)
@@ -1431,10 +1619,13 @@
                 ${s.sale_type === "Private Order" ? `<span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800 text-[11px] font-bold">Private Order</span>` : ""}
                 ${cust ? `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-semibold">👤 ${cust.name}</span>` : ""}
               </div>
-              <div class="flex items-center gap-3">
+              <div class="flex items-center gap-2 flex-wrap">
                 <span class="font-extrabold text-base ${net >= 0 ? "text-slate-900" : "text-rose-600"}">
                   ${net >= 0 ? "" : "-"}€${Math.abs(net).toFixed(2)}
                 </span>
+                <button onclick="openTextReceipt(${s.id})" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+                  📄 Receipt
+                </button>
                 <button onclick="undoSale(${s.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold">
                   ↩️ Undo & Delete
                 </button>
@@ -1453,7 +1644,7 @@
       const sale = state.sales.find(s => s.id === saleId);
       if (!sale) return;
 
-      const msg = `Undo and permanently delete Receipt #${saleId} (€${parseFloat(sale.net_total).toFixed(2)} via ${sale.payment_method})?\n\nThis will automatically:\n• Put sold items back into batch stock\n• Subtract returned Pfand from empty stock\n• Reverse the ${sale.payment_method} balance change\n• Revert customer loyalty stamp (if no other purchase that day)`;
+      const msg = `Undo and permanently delete Receipt #${saleId} (€${parseFloat(sale.net_total).toFixed(2)} via ${sale.payment_method})?\n\nThis will automatically:\n• Put sold items back into batch stock\n• Subtract returned Pfand from empty stock\n• Reverse the ${sale.payment_method} balance change\n• Revert customer loyalty stamp if applicable`;
       if (!confirm(msg)) return;
 
       setSyncStatus("Undoing...", "amber");
@@ -1492,22 +1683,26 @@
           const usedFreeReward = items.some(i => i.isFree);
           if (usedFreeReward) {
             await db.from("customers").update({ visit_count: 5 }).eq("id", cust.id);
+          } else if (sale.sale_type === "Private Order") {
+            const revertedCount = Math.max(0, cust.visit_count - 1);
+            await db.from("customers").update({ visit_count: revertedCount }).eq("id", cust.id);
           } else {
             const saleDayKey = getLocalDateKey(sale.created_at);
             const { data: remainingCustSales } = await db
               .from("sales")
-              .select("id, created_at, details")
+              .select("id, created_at, sale_type, details")
               .eq("customer_id", sale.customer_id)
               .order("created_at", { ascending: false })
-              .limit(25);
+              .limit(30);
 
-            const stillHasPurchaseThatDay = (remainingCustSales || []).some(s =>
+            const stillHasShopPurchaseThatDay = (remainingCustSales || []).some(s =>
+              (s.sale_type || "Shop") === "Shop" &&
               getLocalDateKey(s.created_at) === saleDayKey &&
               Array.isArray(s.details?.items) &&
               s.details.items.length > 0
             );
 
-            if (!stillHasPurchaseThatDay) {
+            if (!stillHasShopPurchaseThatDay) {
               const revertedCount = Math.max(0, cust.visit_count - 1);
               await db.from("customers").update({ visit_count: revertedCount }).eq("id", cust.id);
             }
@@ -1516,92 +1711,6 @@
       }
 
       await refreshAllData();
-    }
-
-    // CAMERA BARCODE SCANNER
-    async function startScanner(mode) {
-      scanMode = mode;
-      const titles = {
-        sale: "📷 Scan Product to Sell",
-        return: "↩️ Scan Unopened Product to Restock",
-        new_product: "📷 Scan Barcode for New Product",
-        edit_product: "📷 Scan Barcode to Update Product"
-      };
-      document.getElementById("scanner-title").textContent = titles[mode] || "Scan Barcode";
-      document.getElementById("scanner-modal").classList.remove("hidden");
-
-      html5QrCode = new Html5Qrcode("qr-reader");
-      try {
-        await html5QrCode.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 250, height: 140 } },
-          async (decodedText) => {
-            if (navigator.vibrate) navigator.vibrate(80);
-            await stopScanner();
-            handleScannedBarcode(decodedText);
-          }
-        );
-      } catch (err) {
-        alert("Camera error: " + err);
-        await stopScanner();
-      }
-    }
-
-    async function stopScanner() {
-      document.getElementById("scanner-modal").classList.add("hidden");
-      if (html5QrCode) {
-        try { await html5QrCode.stop(); } catch (_) {}
-        html5QrCode = null;
-      }
-    }
-
-    async function handleScannedBarcode(code) {
-      if (scanMode === "new_product") {
-        document.getElementById("new-barcode").value = code;
-        return;
-      }
-      if (scanMode === "edit_product") {
-        document.getElementById("edit-prod-barcode").value = code;
-        return;
-      }
-
-      const product = state.products.find(p => p.barcode === code);
-      if (!product) {
-        alert(`Barcode "${code}" not found in catalog. Add it under Stock & Restock first.`);
-        return;
-      }
-
-      if (scanMode === "sale") {
-        addProductToCart(product.id);
-      } else if (scanMode === "return") {
-        await processUnopenedProductReturn(product);
-      }
-    }
-
-    async function processUnopenedProductReturn(product) {
-      const batches = state.batches.filter(b => b.product_id === product.id && !b.is_spoiled);
-      if (batches.length === 0) {
-        alert("No active batch found to return this product into.");
-        return;
-      }
-      const targetBatch = batches[batches.length - 1];
-      const pfandVal = state.pfandRates[product.pfand_type] || 0;
-      const refundTotal = parseFloat((parseFloat(targetBatch.sell_unit_price) + pfandVal).toFixed(2));
-
-      const account = prompt(
-        `Return 1x ${formatProductLabel(product)} to inventory and refund €${refundTotal.toFixed(2)}?\nType payment method (Cash, Paypal, or Bank):`,
-        "Cash"
-      );
-      if (!["Cash", "Paypal", "Bank"].includes(account)) return;
-
-      await db.from("batches").update({ quantity_remaining: targetBatch.quantity_remaining + 1 }).eq("id", targetBatch.id);
-      await db.from("ledger").insert([{
-        account: account,
-        amount: -refundTotal,
-        reason: `Product Return: ${formatProductLabel(product)}`
-      }]);
-      await refreshAllData();
-      alert("Product added back to stock and refund logged.");
     }
 
     // INVENTORY, RESTOCKING & BATCH MANAGEMENT
@@ -1626,16 +1735,15 @@
       const unit_size = document.getElementById("new-size").value.trim();
       const pfand_type = document.getElementById("new-pfand").value;
       const default_sell_price = parseFloat(document.getElementById("new-price").value) || 0;
-      const barcode = document.getElementById("new-barcode").value.trim() || null;
 
       if (!name) { alert("Product Name is required."); return; }
 
       const { error } = await db.from("products").insert([{
-        brand, name, category, unit_size, pfand_type, default_sell_price, barcode
+        brand, name, category, unit_size, pfand_type, default_sell_price
       }]);
       if (error) { alert("Error: " + error.message); return; }
 
-      ["new-brand", "new-name", "new-size", "new-price", "new-barcode"].forEach(id => document.getElementById(id).value = "");
+      ["new-brand", "new-name", "new-size", "new-price"].forEach(id => document.getElementById(id).value = "");
       await refreshAllData();
       alert("Product added to catalog!");
     }
@@ -1690,7 +1798,7 @@
       const isCashier = state.role === "cashier";
 
       if (active.length === 0) {
-        document.getElementById("batches-table-body").innerHTML = `<tr><td colspan="${isCashier ? 6 : 5}" class="py-4 text-center text-xs text-slate-400">No active batches in stock.</td></tr>`;
+        document.getElementById("batches-table-body").innerHTML = `<tr><td colspan="${isCashier ? 7 : 6}" class="py-4 text-center text-xs text-slate-400">No active batches in stock.</td></tr>`;
         return;
       }
 
@@ -1698,10 +1806,16 @@
         const prod = state.products.find(p => p.id === b.product_id);
         const pfandVal = prod ? (state.pfandRates[prod.pfand_type] || 0) : 0;
         const isExpired = b.expiry_date <= currentMonth;
+        const addedStr = b.created_at
+          ? new Date(b.created_at).toLocaleString("de-DE", {
+              day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+            })
+          : "—";
 
         return `
           <tr class="${isExpired ? "bg-rose-50" : ""}">
             <td class="py-2 px-2 font-medium">${prod ? formatProductLabel(prod) : "Unknown"}</td>
+            <td class="py-2 px-2 text-xs text-slate-500 whitespace-nowrap">${addedStr}</td>
             <td class="py-2 px-2 font-semibold ${isExpired ? "text-rose-600" : ""}">${b.expiry_date}</td>
             <td class="py-2 px-2 font-bold">${b.quantity_remaining} / ${b.quantity_bought}</td>
             <td class="py-2 px-2 text-slate-500">€${parseFloat(b.buy_unit_price).toFixed(2)}</td>
@@ -1885,7 +1999,6 @@
         ? Math.max(0, Math.abs(parseFloat(origLedger.amount)) - priorRefundTotal)
         : 0;
 
-      // Batch was stocked without deducting Cash/Paypal/Bank (or already fully refunded)
       if (!origLedger || remainingCost <= 0) {
         if (!confirm(`Return ${returnQty}x ${prodLabel} to supplier?\n\n(No payment was deducted from Cash/Paypal/Bank for this stock, so €0.00 will be refunded.)`)) return;
       } else {
@@ -1945,11 +2058,11 @@
       const isCashier = state.role === "cashier";
       const filtered = state.products.filter(p => {
         const label = formatProductLabel(p).toLowerCase();
-        return !q || label.includes(q) || (p.barcode && p.barcode.includes(q));
+        return !q || label.includes(q);
       });
 
       if (filtered.length === 0) {
-        document.getElementById("products-catalog-body").innerHTML = `<tr><td colspan="${isCashier ? 6 : 5}" class="py-4 text-center text-xs text-slate-400">No matching products found.</td></tr>`;
+        document.getElementById("products-catalog-body").innerHTML = `<tr><td colspan="${isCashier ? 5 : 4}" class="py-4 text-center text-xs text-slate-400">No matching products found.</td></tr>`;
         return;
       }
 
@@ -1959,7 +2072,6 @@
           <td class="py-2 px-2 text-xs text-slate-500">${p.category}</td>
           <td class="py-2 px-2 text-xs">${p.pfand_type}</td>
           <td class="py-2 px-2 font-semibold">€${parseFloat(p.default_sell_price).toFixed(2)}</td>
-          <td class="py-2 px-2 text-xs font-mono text-slate-500">${p.barcode || "—"}</td>
           ${isCashier ? `
             <td class="py-2 px-2 text-right">
               <div class="inline-flex items-center gap-1.5">
@@ -1983,7 +2095,6 @@
       document.getElementById("edit-prod-size").value = prod.unit_size || "";
       document.getElementById("edit-prod-pfand").value = prod.pfand_type || "None";
       document.getElementById("edit-prod-price").value = parseFloat(prod.default_sell_price).toFixed(2);
-      document.getElementById("edit-prod-barcode").value = prod.barcode || "";
       document.getElementById("edit-product-modal").classList.remove("hidden");
     }
 
@@ -1999,12 +2110,11 @@
       const unit_size = document.getElementById("edit-prod-size").value.trim();
       const pfand_type = document.getElementById("edit-prod-pfand").value;
       const default_sell_price = parseFloat(document.getElementById("edit-prod-price").value) || 0;
-      const barcode = document.getElementById("edit-prod-barcode").value.trim() || null;
 
       if (!name) { alert("Product Name is required."); return; }
 
       const { error } = await db.from("products").update({
-        brand, name, category, unit_size, pfand_type, default_sell_price, barcode
+        brand, name, category, unit_size, pfand_type, default_sell_price
       }).eq("id", id);
 
       if (error) { alert("Error updating product: " + error.message); return; }
