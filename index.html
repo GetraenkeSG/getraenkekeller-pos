@@ -52,7 +52,7 @@
     html.dark .bg-pink-100 { background-color: rgba(131, 24, 67, 0.45) !important; }
     html.dark .text-pink-800, html.dark .text-pink-700 { color: #f9a8d4 !important; }
     html.dark .border-pink-300 { border-color: rgba(236, 72, 153, 0.45) !important; }
-    /* Maroon urgent expiry styling */
+    /* Urgent & warning expiry styling */
     .expiry-maroon-row { background-color: rgba(136, 19, 55, 0.14) !important; }
     html.dark .expiry-maroon-row { background-color: rgba(136, 19, 55, 0.38) !important; }
     .expiry-maroon-badge { background-color: #881337 !important; color: #ffe4e6 !important; border: 1px solid #be123c !important; }
@@ -173,7 +173,7 @@
     </div>
   </div>
 
-  <!-- TEXTUAL RECEIPT MODAL -->
+  <!-- TEXTUAL RECEIPT MODAL (Customer Sales) -->
   <div id="receipt-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-3">
       <div class="flex justify-between items-center border-b border-slate-100 pb-2">
@@ -186,6 +186,31 @@
           📋 Copy Text
         </button>
         <button onclick="closeReceiptModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUPPLIER RECEIPT VIEWER MODAL (Staff Only) -->
+  <div id="supplier-receipt-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-2xl w-full p-5 shadow-2xl border border-slate-200 space-y-3">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+        <div>
+          <h3 id="supplier-receipt-title" class="font-bold text-slate-800">🧾 Supplier Receipt</h3>
+          <p id="supplier-receipt-sub" class="text-xs text-slate-500"></p>
+        </div>
+        <button onclick="closeSupplierReceiptModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+      </div>
+      <div id="supplier-receipt-viewer" class="bg-slate-50 border border-slate-200 rounded-lg overflow-hidden flex items-center justify-center min-h-[260px] max-h-[65vh]">
+        <p class="text-xs text-slate-400 p-6">Loading receipt...</p>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <a id="supplier-receipt-open-tab" href="#" target="_blank" rel="noopener noreferrer"
+          class="hidden px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">
+          ↗️ Open Full File
+        </a>
+        <button onclick="closeSupplierReceiptModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600">
           Close
         </button>
       </div>
@@ -220,6 +245,10 @@
           <label class="block text-xs font-semibold text-slate-600 mb-1">Sell Unit € (excl. Pfand)</label>
           <input id="edit-batch-sell" type="number" step="0.01" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
         </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Linked Supplier Receipt</label>
+        <select id="edit-batch-receipt" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"></select>
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeEditBatchModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600">Cancel</button>
@@ -277,9 +306,21 @@
         <label class="block text-xs font-semibold text-slate-600 mb-1">Default Sell € (excl. Pfand)</label>
         <input id="edit-prod-price" type="number" step="0.01" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
       </div>
+      <!-- Thumbnail Photo Editor -->
+      <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center gap-3">
+        <img id="edit-prod-preview" src="" alt="Preview" class="w-12 h-12 rounded-lg object-cover border border-slate-300 shrink-0" />
+        <div class="flex-1 min-w-0 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <label class="block text-xs font-semibold text-slate-600">Menu Thumbnail Photo</label>
+            <button type="button" onclick="resetEditProductImage()" class="text-[11px] font-semibold text-rose-600 hover:underline">Use Default</button>
+          </div>
+          <input id="edit-prod-image" type="file" accept="image/*" onchange="previewEditProductImage()"
+            class="w-full text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700" />
+        </div>
+      </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeEditProductModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600">Cancel</button>
-        <button onclick="saveProductEdit()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Save Product</button>
+        <button id="btn-save-product" onclick="saveProductEdit()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Save Product</button>
       </div>
     </div>
   </div>
@@ -304,7 +345,7 @@
     </div>
 
     <div id="menu-category-pills" class="flex gap-1.5 overflow-x-auto pb-1 text-xs font-semibold"></div>
-    <div id="menu-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+    <div id="menu-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3"></div>
   </main>
 
   <!-- =========================================================
@@ -484,7 +525,32 @@
             <input id="restock-total-override" type="number" step="0.01" placeholder="Auto-calc if empty" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
           </div>
         </div>
-        <button onclick="submitRestock()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-lg text-sm">
+
+        <!-- SHARED SUPPLIER RECEIPT UPLOAD / LINKING -->
+        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-xs font-bold text-slate-700">🧾 Supplier Receipt (Optional)</label>
+            <span class="text-[10px] text-slate-400">Image or PDF (shared across trip)</span>
+          </div>
+          <select id="restock-receipt-mode" onchange="toggleRestockReceiptMode()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white">
+            <option value="none">No receipt attached</option>
+            <option value="upload">📤 Upload new receipt (Image / PDF)</option>
+            <option value="existing">🔗 Link to an existing receipt...</option>
+          </select>
+
+          <div id="restock-receipt-upload-box" class="hidden space-y-1.5 pt-1">
+            <input id="restock-receipt-label" type="text" placeholder="Receipt label (e.g. REWE 06.12.2026)"
+              class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs" />
+            <input id="restock-receipt-file" type="file" accept="image/*,application/pdf"
+              class="w-full text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700" />
+          </div>
+
+          <div id="restock-receipt-existing-box" class="hidden pt-1">
+            <select id="restock-receipt-existing-select" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs bg-white"></select>
+          </div>
+        </div>
+
+        <button id="btn-submit-restock" onclick="submitRestock()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-lg text-sm">
           Save Batch & Update Stock
         </button>
       </div>
@@ -532,7 +598,16 @@
           <label class="block text-xs font-semibold text-slate-600 mb-1">Default Sell € (excl. Pfand)</label>
           <input id="new-price" type="number" step="0.01" placeholder="1.05" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
         </div>
-        <button onclick="submitNewProduct()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg text-sm">
+        <!-- Optional Menu Thumbnail Photo -->
+        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center gap-3">
+          <img id="new-prod-preview" src="" alt="Preview" class="w-11 h-11 rounded-lg object-cover border border-slate-300 shrink-0" />
+          <div class="flex-1 min-w-0 space-y-1">
+            <label class="block text-xs font-semibold text-slate-600">Menu Preview Photo (Optional — uses default if empty)</label>
+            <input id="new-prod-image" type="file" accept="image/*" onchange="previewNewProductImage()"
+              class="w-full text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-700" />
+          </div>
+        </div>
+        <button id="btn-submit-product" onclick="submitNewProduct()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg text-sm">
           Create Product
         </button>
       </div>
@@ -557,6 +632,7 @@
               <th class="py-2 px-2">Product</th>
               <th class="py-2 px-2">Added On</th>
               <th class="py-2 px-2">Expiry & Days Left</th>
+              <th class="py-2 px-2">Receipt</th>
               <th class="py-2 px-2">Remaining</th>
               <th class="py-2 px-2">Buy €</th>
               <th class="py-2 px-2">Sell € (+Pfand)</th>
@@ -582,7 +658,7 @@
         <table class="w-full text-left text-sm border-collapse">
           <thead>
             <tr class="border-b border-slate-200 text-xs text-slate-500 uppercase">
-              <th class="py-2 px-2">Brand & Name</th>
+              <th class="py-2 px-2">Product</th>
               <th class="py-2 px-2">Category</th>
               <th class="py-2 px-2">Pfand</th>
               <th class="py-2 px-2">Default Sell €</th>
@@ -695,6 +771,23 @@
     const CASHIER_EMAIL = "cashier@getraenkekeller.local";
     const PERSONNEL_EMAIL = "personnel@getraenkekeller.local";
 
+    // Built-in default thumbnail SVG when no product photo is uploaded
+    const DEFAULT_PRODUCT_IMAGE = "data:image/svg+xml;utf8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#0f172a"/>
+            <stop offset="100%" stop-color="#065f46"/>
+          </linearGradient>
+        </defs>
+        <rect width="120" height="120" rx="18" fill="url(#g)"/>
+        <rect x="47" y="20" width="26" height="10" rx="4" fill="#34d399"/>
+        <path d="M44 34h32l5 14v44a8 8 0 0 1-8 8H47a8 8 0 0 1-8-8V48l5-14z" fill="#1e293b" stroke="#34d399" stroke-width="3"/>
+        <rect x="43" y="56" width="34" height="22" rx="4" fill="#10b981" fill-opacity="0.28"/>
+        <circle cx="60" cy="67" r="6" fill="#6ee7b7"/>
+      </svg>`
+    );
+
     // =========================================================================
     // EXPIRY ALERT THRESHOLDS (Adjust days remaining as needed)
     // =========================================================================
@@ -704,11 +797,13 @@
     };
 
     let db = null;
+    let editProductResetImage = false;
     let state = {
       role: "customer", // 'customer' | 'personnel' | 'cashier'
       publicMenu: [],
       products: [],
       batches: [],
+      restockReceipts: [],
       pfandRates: {},
       pfandStock: [],
       customers: [],
@@ -723,12 +818,20 @@
       pfandReturns: { "Single": 0, "Multi": 0, "Multi Mio/Cola": 0, "Crate": 0 }
     };
 
+    function getProductThumbUrl(item) {
+      return (item && item.image_url) ? item.image_url : DEFAULT_PRODUCT_IMAGE;
+    }
+
+    function buildSafeStoragePath(file) {
+      const ext = (file.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
+      return `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    }
+
     // EXPIRY DATE PARSING & FORMATTING HELPERS
     function parseExpiryDate(expiryStr) {
       if (!expiryStr) return null;
       const parts = expiryStr.split("-").map(Number);
       if (parts.length === 2 && parts[0] && parts[1]) {
-        // Legacy YYYY-MM fallback: end of that month
         return new Date(parts[0], parts[1], 0);
       }
       if (parts.length === 3 && parts[0] && parts[1] && parts[2]) {
@@ -762,43 +865,18 @@
       const daysRemaining = Math.round(diffMs / (1000 * 60 * 60 * 24));
 
       if (daysRemaining < 0) {
-        return {
-          formatted,
-          daysRemaining,
-          tier: "maroon",
-          label: `Expired ${Math.abs(daysRemaining)}d ago`
-        };
+        return { formatted, daysRemaining, tier: "maroon", label: `Expired ${Math.abs(daysRemaining)}d ago` };
       }
       if (daysRemaining === 0) {
-        return {
-          formatted,
-          daysRemaining,
-          tier: "maroon",
-          label: "Expires today!"
-        };
+        return { formatted, daysRemaining, tier: "maroon", label: "Expires today!" };
       }
       if (daysRemaining <= EXPIRY_RULES.urgentDays) {
-        return {
-          formatted,
-          daysRemaining,
-          tier: "maroon",
-          label: `${daysRemaining}d left`
-        };
+        return { formatted, daysRemaining, tier: "maroon", label: `${daysRemaining}d left` };
       }
       if (daysRemaining <= EXPIRY_RULES.warningDays) {
-        return {
-          formatted,
-          daysRemaining,
-          tier: "yellow",
-          label: `${daysRemaining}d left`
-        };
+        return { formatted, daysRemaining, tier: "yellow", label: `${daysRemaining}d left` };
       }
-      return {
-        formatted,
-        daysRemaining,
-        tier: "ok",
-        label: `${daysRemaining}d left`
-      };
+      return { formatted, daysRemaining, tier: "ok", label: `${daysRemaining}d left` };
     }
 
     // THEME TOGGLE (DARK / LIGHT)
@@ -823,6 +901,7 @@
 
       document.getElementById("legend-urgent").textContent = `≤ ${EXPIRY_RULES.urgentDays}d / Expired`;
       document.getElementById("legend-warning").textContent = `≤ ${EXPIRY_RULES.warningDays}d left`;
+      document.getElementById("new-prod-preview").src = DEFAULT_PRODUCT_IMAGE;
 
       if (CONFIG.SUPABASE_URL.includes("YOUR_SUPABASE")) {
         document.getElementById("config-warning").classList.remove("hidden");
@@ -969,13 +1048,14 @@
       }
 
       if (state.role === "personnel") {
-        const [ratesRes, stockRes, prodRes, batchRes, ledgerRes, tipsRes] = await Promise.all([
+        const [ratesRes, stockRes, prodRes, batchRes, ledgerRes, tipsRes, receiptsRes] = await Promise.all([
           db.from("pfand_rates").select("*"),
           db.from("pfand_stock").select("*"),
           db.from("products").select("*").order("brand", { ascending: true }),
           db.from("batches").select("*").order("expiry_date", { ascending: true }),
           db.from("ledger").select("*").order("created_at", { ascending: false }),
-          db.from("tips").select("*").order("created_at", { ascending: false }).limit(50)
+          db.from("tips").select("*").order("created_at", { ascending: false }).limit(50),
+          db.from("restock_receipts").select("*").order("created_at", { ascending: false }).limit(40)
         ]);
 
         state.pfandRates = {};
@@ -985,6 +1065,7 @@
         state.batches = batchRes.data || [];
         state.ledger = ledgerRes.data || [];
         state.tips = tipsRes.data || [];
+        state.restockReceipts = receiptsRes.data || [];
 
         renderBalances();
         renderBatchesTable();
@@ -997,7 +1078,7 @@
       }
 
       // Cashier: full operational dataset
-      const [ratesRes, stockRes, prodRes, batchRes, custRes, ledgerRes, salesRes, tipsRes] = await Promise.all([
+      const [ratesRes, stockRes, prodRes, batchRes, custRes, ledgerRes, salesRes, tipsRes, receiptsRes] = await Promise.all([
         db.from("pfand_rates").select("*"),
         db.from("pfand_stock").select("*"),
         db.from("products").select("*").order("brand", { ascending: true }),
@@ -1005,7 +1086,8 @@
         db.from("customers").select("*").order("name", { ascending: true }),
         db.from("ledger").select("*").order("created_at", { ascending: false }),
         db.from("sales").select("*").order("created_at", { ascending: false }).limit(50),
-        db.from("tips").select("*").order("created_at", { ascending: false }).limit(50)
+        db.from("tips").select("*").order("created_at", { ascending: false }).limit(50),
+        db.from("restock_receipts").select("*").order("created_at", { ascending: false }).limit(40)
       ]);
 
       state.pfandRates = {};
@@ -1017,6 +1099,7 @@
       state.ledger = ledgerRes.data || [];
       state.sales = salesRes.data || [];
       state.tips = tipsRes.data || [];
+      state.restockReceipts = receiptsRes.data || [];
 
       renderBalances();
       renderCategories();
@@ -1025,6 +1108,7 @@
       renderCustomers();
       renderSalesHistory();
       renderRestockDropdown();
+      renderExistingReceiptsDropdown();
       renderBatchesTable();
       renderProductsCatalogTable();
       renderPfandPool();
@@ -1049,7 +1133,7 @@
       });
     }
 
-    // PUBLIC CUSTOMER MENU RENDERING (No expiry dates shown to customers)
+    // PUBLIC CUSTOMER MENU RENDERING (With Preview Thumbnails & Default Fallback)
     function renderCustomerMenuCategories() {
       const cats = ["All", ...new Set(state.publicMenu.map(p => p.category))];
       document.getElementById("menu-category-pills").innerHTML = cats.map(c => `
@@ -1089,16 +1173,21 @@
         const pfand = parseFloat(p.pfand_value) || 0;
         const totalPrice = (parseFloat(p.sell_unit_price) || 0) + pfand;
         const stock = p.stock_remaining || 0;
+        const thumbUrl = getProductThumbUrl(p);
 
         return `
           <div class="p-3.5 rounded-xl border bg-white border-slate-200 flex flex-col justify-between ${stock <= 0 ? "opacity-55" : ""}">
-            <div>
-              <div class="flex items-center justify-between gap-1">
-                <span class="text-[11px] font-semibold text-slate-400">${p.brand || p.category}</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">${p.category}</span>
+            <div class="flex items-start gap-3">
+              <img src="${thumbUrl}" alt="${p.name}" onerror="this.src='${DEFAULT_PRODUCT_IMAGE}'"
+                class="w-14 h-14 rounded-lg object-cover border border-slate-200 shrink-0 bg-slate-800" />
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[11px] font-semibold text-slate-400 truncate">${p.brand || p.category}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 shrink-0">${p.category}</span>
+                </div>
+                <div class="font-bold text-sm text-slate-800 mt-0.5 leading-snug">${p.name}</div>
+                <div class="text-xs text-slate-500">${p.unit_size || ""}</div>
               </div>
-              <div class="font-bold text-sm text-slate-800 mt-0.5 leading-snug">${p.name}</div>
-              <div class="text-xs text-slate-500">${p.unit_size || ""}</div>
             </div>
             <div class="mt-3 pt-2 border-t border-slate-100 flex items-end justify-between">
               <div>
@@ -1189,7 +1278,6 @@
           return;
         }
 
-        // Render one distinct button per active batch so cashier can pick the exact expiry date
         activeBatches.forEach(batch => {
           const expInfo = getExpiryStatus(batch.expiry_date);
           const matchText = !q || baseLabel.includes(q) || expInfo.formatted.includes(q) || batch.expiry_date.includes(q);
@@ -1483,9 +1571,6 @@
     }
 
     // COMPLETE CHECKOUT
-    // Shop: max 1 stamp per calendar day | Private Order: 1 stamp per order
-    // Rewards: 100% free (drink €0.00 + Pfand €0.00)
-    // Tips: logged separately in `tips` table + added to chosen account in `ledger`
     async function completeSale(paymentMethod) {
       const hasReturnedPfand = Object.values(state.pfandReturns).some(q => q > 0);
       const rawTip = parseFloat(document.getElementById("tip-amount")?.value) || 0;
@@ -1631,7 +1716,7 @@
       toast.classList.remove("hidden");
     }
 
-    // TEXTUAL RECEIPT GENERATION (Excludes tips)
+    // TEXTUAL RECEIPT GENERATION (Customer Sales)
     function buildTextReceipt(sale) {
       const dateStr = new Date(sale.created_at).toLocaleString("de-DE", {
         day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
@@ -1847,7 +1932,6 @@
     async function goToSaleFromTip(saleId) {
       if (state.role !== "cashier" || !saleId) return;
 
-      // Ensure the receipt is in state.sales even if older than the last 50 loaded
       if (!state.sales.some(s => s.id === saleId)) {
         const { data: olderSale } = await db.from("sales").select("*").eq("id", saleId).maybeSingle();
         if (olderSale) {
@@ -1954,7 +2038,7 @@
       await refreshAllData();
     }
 
-    // INVENTORY, RESTOCKING & BATCH MANAGEMENT
+    // INVENTORY, RESTOCKING, SHARED SUPPLIER RECEIPTS & BATCH MANAGEMENT
     function renderRestockDropdown() {
       const sel = document.getElementById("restock-product");
       sel.innerHTML = state.products.map(p => `<option value="${p.id}">${formatProductLabel(p)}</option>`).join("");
@@ -1969,6 +2053,72 @@
       }
     }
 
+    function toggleRestockReceiptMode() {
+      const mode = document.getElementById("restock-receipt-mode").value;
+      document.getElementById("restock-receipt-upload-box").classList.toggle("hidden", mode !== "upload");
+      document.getElementById("restock-receipt-existing-box").classList.toggle("hidden", mode !== "existing");
+    }
+
+    function renderExistingReceiptsDropdown() {
+      const optionsHtml = state.restockReceipts.length === 0
+        ? `<option value="">No uploaded receipts yet</option>`
+        : state.restockReceipts.map(r => {
+            const d = new Date(r.created_at).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" });
+            const batchCount = state.batches.filter(b => b.receipt_id === r.id).length;
+            return `<option value="${r.id}">#${r.id} — ${r.label} (${d} · ${batchCount} batch${batchCount === 1 ? "" : "es"})</option>`;
+          }).join("");
+
+      const restockSel = document.getElementById("restock-receipt-existing-select");
+      if (restockSel) {
+        const prev = restockSel.value;
+        restockSel.innerHTML = optionsHtml;
+        if (prev && state.restockReceipts.some(r => String(r.id) === String(prev))) {
+          restockSel.value = prev;
+        }
+      }
+
+      const editBatchSel = document.getElementById("edit-batch-receipt");
+      if (editBatchSel) {
+        editBatchSel.innerHTML = `<option value="">No receipt linked</option>` +
+          state.restockReceipts.map(r => {
+            const d = new Date(r.created_at).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" });
+            return `<option value="${r.id}">#${r.id} — ${r.label} (${d})</option>`;
+          }).join("");
+      }
+    }
+
+    function previewNewProductImage() {
+      const file = document.getElementById("new-prod-image").files[0];
+      const img = document.getElementById("new-prod-preview");
+      img.src = file ? URL.createObjectURL(file) : DEFAULT_PRODUCT_IMAGE;
+    }
+
+    function previewEditProductImage() {
+      const file = document.getElementById("edit-prod-image").files[0];
+      const img = document.getElementById("edit-prod-preview");
+      if (file) {
+        editProductResetImage = false;
+        img.src = URL.createObjectURL(file);
+      }
+    }
+
+    function resetEditProductImage() {
+      editProductResetImage = true;
+      document.getElementById("edit-prod-image").value = "";
+      document.getElementById("edit-prod-preview").src = DEFAULT_PRODUCT_IMAGE;
+    }
+
+    async function uploadProductImageFile(file) {
+      const filePath = buildSafeStoragePath(file);
+      const { error: upErr } = await db.storage
+        .from("product-images")
+        .upload(filePath, file, { contentType: file.type || "image/jpeg", upsert: false });
+
+      if (upErr) throw upErr;
+      const { data: pubData } = db.storage.from("product-images").getPublicUrl(filePath);
+      return pubData.publicUrl;
+    }
+
     async function submitNewProduct() {
       const brand = document.getElementById("new-brand").value.trim();
       const name = document.getElementById("new-name").value.trim();
@@ -1976,15 +2126,37 @@
       const unit_size = document.getElementById("new-size").value.trim();
       const pfand_type = document.getElementById("new-pfand").value;
       const default_sell_price = parseFloat(document.getElementById("new-price").value) || 0;
+      const imageFile = document.getElementById("new-prod-image").files[0];
 
       if (!name) { alert("Product Name is required."); return; }
 
+      const btn = document.getElementById("btn-submit-product");
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+
+      let image_url = null;
+      try {
+        if (imageFile) {
+          image_url = await uploadProductImageFile(imageFile);
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "Create Product";
+        alert("Photo upload failed: " + err.message);
+        return;
+      }
+
       const { error } = await db.from("products").insert([{
-        brand, name, category, unit_size, pfand_type, default_sell_price
+        brand, name, category, unit_size, pfand_type, default_sell_price, image_url
       }]);
+
+      btn.disabled = false;
+      btn.textContent = "Create Product";
+
       if (error) { alert("Error: " + error.message); return; }
 
-      ["new-brand", "new-name", "new-size", "new-price"].forEach(id => document.getElementById(id).value = "");
+      ["new-brand", "new-name", "new-size", "new-price", "new-prod-image"].forEach(id => document.getElementById(id).value = "");
+      document.getElementById("new-prod-preview").src = DEFAULT_PRODUCT_IMAGE;
       await refreshAllData();
       alert("Product added to catalog!");
     }
@@ -1997,8 +2169,56 @@
       const sell_unit_price = parseFloat(document.getElementById("restock-sell").value) || 0;
       const payAccount = document.getElementById("restock-pay").value;
       const overrideTotal = parseFloat(document.getElementById("restock-total-override").value);
+      const receiptMode = document.getElementById("restock-receipt-mode").value;
 
       if (!product_id || !qty || qty <= 0) { alert("Select a product and valid quantity."); return; }
+
+      const btn = document.getElementById("btn-submit-restock");
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+
+      let linkedReceiptId = null;
+      let newlyUploadedReceiptId = null;
+
+      try {
+        if (receiptMode === "upload") {
+          const file = document.getElementById("restock-receipt-file").files[0];
+          if (!file) {
+            btn.disabled = false;
+            btn.textContent = "Save Batch & Update Stock";
+            alert("Please select a receipt image or PDF file to upload.");
+            return;
+          }
+
+          const filePath = buildSafeStoragePath(file);
+          const { error: upErr } = await db.storage
+            .from("supplier-receipts")
+            .upload(filePath, file, { contentType: file.type || "application/octet-stream", upsert: false });
+          if (upErr) throw upErr;
+
+          const customLabel = document.getElementById("restock-receipt-label").value.trim();
+          const defaultLabel = file.name.replace(/\.[^/.]+$/, "");
+          const fileType = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf") ? "pdf" : "image";
+
+          const { data: recRows, error: recErr } = await db.from("restock_receipts").insert([{
+            label: customLabel || defaultLabel || "Supplier Receipt",
+            file_path: filePath,
+            file_type: fileType
+          }]).select();
+          if (recErr) throw recErr;
+
+          linkedReceiptId = recRows[0].id;
+          newlyUploadedReceiptId = linkedReceiptId;
+        } else if (receiptMode === "existing") {
+          const chosenId = parseInt(document.getElementById("restock-receipt-existing-select").value);
+          if (chosenId) linkedReceiptId = chosenId;
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "Save Batch & Update Stock";
+        alert("Receipt upload failed: " + err.message);
+        return;
+      }
 
       const prod = state.products.find(p => p.id === product_id);
       const pfandVal = prod ? (state.pfandRates[prod.pfand_type] || 0) : 0;
@@ -2009,8 +2229,13 @@
         buy_unit_price,
         sell_unit_price,
         quantity_bought: qty,
-        quantity_remaining: qty
+        quantity_remaining: qty,
+        receipt_id: linkedReceiptId
       }]).select();
+
+      btn.disabled = false;
+      btn.textContent = "Save Batch & Update Stock";
+
       if (error) { alert("Error: " + error.message); return; }
 
       const batchId = batchData && batchData[0] ? batchData[0].id : null;
@@ -2029,8 +2254,63 @@
       }
 
       document.getElementById("restock-total-override").value = "";
+      document.getElementById("restock-receipt-file").value = "";
+      document.getElementById("restock-receipt-label").value = "";
+
       await refreshAllData();
-      alert("Restock logged!");
+
+      // Auto-select the newly uploaded receipt for subsequent items from the same shopping trip
+      if (newlyUploadedReceiptId) {
+        document.getElementById("restock-receipt-mode").value = "existing";
+        toggleRestockReceiptMode();
+        document.getElementById("restock-receipt-existing-select").value = String(newlyUploadedReceiptId);
+        alert("Restock logged! Receipt saved and pre-selected so you can link more items from the same trip.");
+      } else {
+        alert("Restock logged!");
+      }
+    }
+
+    async function openSupplierReceipt(receiptId) {
+      const receipt = state.restockReceipts.find(r => r.id === receiptId);
+      if (!receipt) {
+        alert("Supplier receipt record not found.");
+        return;
+      }
+
+      document.getElementById("supplier-receipt-title").textContent = `🧾 Receipt #${receipt.id} — ${receipt.label}`;
+      const dStr = new Date(receipt.created_at).toLocaleString("de-DE", {
+        day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+      });
+      document.getElementById("supplier-receipt-sub").textContent = `Uploaded ${dStr}`;
+
+      const viewer = document.getElementById("supplier-receipt-viewer");
+      const openLink = document.getElementById("supplier-receipt-open-tab");
+      viewer.innerHTML = `<p class="text-xs text-slate-400 p-6">Generating secure preview...</p>`;
+      openLink.classList.add("hidden");
+      document.getElementById("supplier-receipt-modal").classList.remove("hidden");
+
+      const { data, error } = await db.storage
+        .from("supplier-receipts")
+        .createSignedUrl(receipt.file_path, 3600);
+
+      if (error || !data?.signedUrl) {
+        viewer.innerHTML = `<p class="text-xs text-rose-600 p-6">Could not load receipt file: ${error?.message || "Unknown error"}</p>`;
+        return;
+      }
+
+      openLink.href = data.signedUrl;
+      openLink.classList.remove("hidden");
+
+      if (receipt.file_type === "pdf") {
+        viewer.innerHTML = `<iframe src="${data.signedUrl}" class="w-full h-[60vh] border-0"></iframe>`;
+      } else {
+        viewer.innerHTML = `<img src="${data.signedUrl}" alt="${receipt.label}" class="max-h-[62vh] w-auto object-contain" />`;
+      }
+    }
+
+    function closeSupplierReceiptModal() {
+      document.getElementById("supplier-receipt-modal").classList.add("hidden");
+      document.getElementById("supplier-receipt-viewer").innerHTML = "";
     }
 
     function renderBatchesTable() {
@@ -2038,7 +2318,7 @@
       const isCashier = state.role === "cashier";
 
       if (active.length === 0) {
-        document.getElementById("batches-table-body").innerHTML = `<tr><td colspan="${isCashier ? 7 : 6}" class="py-4 text-center text-xs text-slate-400">No active batches in stock.</td></tr>`;
+        document.getElementById("batches-table-body").innerHTML = `<tr><td colspan="${isCashier ? 8 : 7}" class="py-4 text-center text-xs text-slate-400">No active batches in stock.</td></tr>`;
         return;
       }
 
@@ -2046,6 +2326,7 @@
         const prod = state.products.find(p => p.id === b.product_id);
         const pfandVal = prod ? (state.pfandRates[prod.pfand_type] || 0) : 0;
         const expInfo = getExpiryStatus(b.expiry_date);
+        const receipt = b.receipt_id ? state.restockReceipts.find(r => r.id === b.receipt_id) : null;
 
         const rowClass = expInfo.tier === "maroon"
           ? "expiry-maroon-row"
@@ -2065,6 +2346,12 @@
             })
           : "—";
 
+        const receiptCell = receipt
+          ? `<button onclick="openSupplierReceipt(${receipt.id})" class="px-2 py-0.5 rounded bg-sky-100 hover:bg-sky-200 text-sky-900 text-[11px] font-bold whitespace-nowrap" title="${receipt.label}">
+               🧾 #${receipt.id}
+             </button>`
+          : `<span class="text-xs text-slate-400">—</span>`;
+
         return `
           <tr class="${rowClass}">
             <td class="py-2 px-2 font-medium">${prod ? formatProductLabel(prod) : "Unknown"}</td>
@@ -2075,6 +2362,7 @@
                 ${expInfo.label}
               </span>
             </td>
+            <td class="py-2 px-2">${receiptCell}</td>
             <td class="py-2 px-2 font-bold">${b.quantity_remaining} / ${b.quantity_bought}</td>
             <td class="py-2 px-2 text-slate-500">€${parseFloat(b.buy_unit_price).toFixed(2)}</td>
             <td class="py-2 px-2 font-semibold">€${parseFloat(b.sell_unit_price).toFixed(2)} <span class="text-xs text-slate-400">(+€${pfandVal.toFixed(2)})</span></td>
@@ -2111,6 +2399,8 @@
       document.getElementById("edit-batch-expiry").value = dateVal;
       document.getElementById("edit-batch-buy").value = parseFloat(batch.buy_unit_price).toFixed(2);
       document.getElementById("edit-batch-sell").value = parseFloat(batch.sell_unit_price).toFixed(2);
+      renderExistingReceiptsDropdown();
+      document.getElementById("edit-batch-receipt").value = batch.receipt_id ? String(batch.receipt_id) : "";
       document.getElementById("edit-batch-modal").classList.remove("hidden");
     }
 
@@ -2144,6 +2434,8 @@
       const expiry_date = document.getElementById("edit-batch-expiry").value || "2099-12-31";
       const buy_unit_price = parseFloat(document.getElementById("edit-batch-buy").value) || 0;
       const sell_unit_price = parseFloat(document.getElementById("edit-batch-sell").value) || 0;
+      const receiptRaw = document.getElementById("edit-batch-receipt").value;
+      const receipt_id = receiptRaw ? parseInt(receiptRaw) : null;
 
       if (isNaN(quantity_remaining) || quantity_remaining < 0) {
         alert("Remaining stock must be 0 or higher.");
@@ -2155,7 +2447,8 @@
         quantity_remaining,
         expiry_date,
         buy_unit_price,
-        sell_unit_price
+        sell_unit_price,
+        receipt_id
       }).eq("id", id);
 
       if (error) { alert("Error updating batch: " + error.message); return; }
@@ -2331,28 +2624,38 @@
         return;
       }
 
-      document.getElementById("products-catalog-body").innerHTML = filtered.map(p => `
-        <tr>
-          <td class="py-2 px-2 font-medium">${formatProductLabel(p)}</td>
-          <td class="py-2 px-2 text-xs text-slate-500">${p.category}</td>
-          <td class="py-2 px-2 text-xs">${p.pfand_type}</td>
-          <td class="py-2 px-2 font-semibold">€${parseFloat(p.default_sell_price).toFixed(2)}</td>
-          ${isCashier ? `
-            <td class="py-2 px-2 text-right">
-              <div class="inline-flex items-center gap-1.5">
-                <button onclick="openEditProductModal(${p.id})" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">✏️ Edit</button>
-                <button onclick="deleteProduct(${p.id})" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold" title="Delete product and all its batches">🗑️</button>
+      document.getElementById("products-catalog-body").innerHTML = filtered.map(p => {
+        const thumbUrl = getProductThumbUrl(p);
+        return `
+          <tr>
+            <td class="py-2 px-2 font-medium">
+              <div class="flex items-center gap-2.5">
+                <img src="${thumbUrl}" alt="${p.name}" onerror="this.src='${DEFAULT_PRODUCT_IMAGE}'"
+                  class="w-9 h-9 rounded-md object-cover border border-slate-200 shrink-0 bg-slate-800" />
+                <span>${formatProductLabel(p)}</span>
               </div>
             </td>
-          ` : ""}
-        </tr>
-      `).join("");
+            <td class="py-2 px-2 text-xs text-slate-500">${p.category}</td>
+            <td class="py-2 px-2 text-xs">${p.pfand_type}</td>
+            <td class="py-2 px-2 font-semibold">€${parseFloat(p.default_sell_price).toFixed(2)}</td>
+            ${isCashier ? `
+              <td class="py-2 px-2 text-right">
+                <div class="inline-flex items-center gap-1.5">
+                  <button onclick="openEditProductModal(${p.id})" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">✏️ Edit</button>
+                  <button onclick="deleteProduct(${p.id})" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold" title="Delete product and all its batches">🗑️</button>
+                </div>
+              </td>
+            ` : ""}
+          </tr>
+        `;
+      }).join("");
     }
 
     function openEditProductModal(productId) {
       const prod = state.products.find(p => p.id === productId);
       if (!prod) return;
 
+      editProductResetImage = false;
       document.getElementById("edit-prod-id").value = prod.id;
       document.getElementById("edit-prod-brand").value = prod.brand || "";
       document.getElementById("edit-prod-name").value = prod.name || "";
@@ -2360,6 +2663,8 @@
       document.getElementById("edit-prod-size").value = prod.unit_size || "";
       document.getElementById("edit-prod-pfand").value = prod.pfand_type || "None";
       document.getElementById("edit-prod-price").value = parseFloat(prod.default_sell_price).toFixed(2);
+      document.getElementById("edit-prod-image").value = "";
+      document.getElementById("edit-prod-preview").src = getProductThumbUrl(prod);
       document.getElementById("edit-product-modal").classList.remove("hidden");
     }
 
@@ -2375,12 +2680,36 @@
       const unit_size = document.getElementById("edit-prod-size").value.trim();
       const pfand_type = document.getElementById("edit-prod-pfand").value;
       const default_sell_price = parseFloat(document.getElementById("edit-prod-price").value) || 0;
+      const imageFile = document.getElementById("edit-prod-image").files[0];
 
       if (!name) { alert("Product Name is required."); return; }
 
+      const existingProd = state.products.find(p => p.id === id);
+      let image_url = existingProd ? existingProd.image_url : null;
+
+      const btn = document.getElementById("btn-save-product");
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+
+      try {
+        if (editProductResetImage) {
+          image_url = null;
+        } else if (imageFile) {
+          image_url = await uploadProductImageFile(imageFile);
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "Save Product";
+        alert("Photo upload failed: " + err.message);
+        return;
+      }
+
       const { error } = await db.from("products").update({
-        brand, name, category, unit_size, pfand_type, default_sell_price
+        brand, name, category, unit_size, pfand_type, default_sell_price, image_url
       }).eq("id", id);
+
+      btn.disabled = false;
+      btn.textContent = "Save Product";
 
       if (error) { alert("Error updating product: " + error.message); return; }
       closeEditProductModal();
