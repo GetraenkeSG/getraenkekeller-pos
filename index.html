@@ -64,6 +64,24 @@
     .expiry-yellow-line { background-color: #f59e0b !important; color: #451a03 !important; }
     .expiry-ok-line { background-color: rgba(16, 185, 129, 0.14) !important; color: #065f46 !important; }
     html.dark .expiry-ok-line { background-color: rgba(6, 78, 59, 0.45) !important; color: #6ee7b7 !important; }
+
+    /* Print only the visual receipt cleanly */
+    @media print {
+      body * { visibility: hidden !important; }
+      #receipt-visual-content, #receipt-visual-content * { visibility: visible !important; }
+      #receipt-visual-content {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans pb-16">
@@ -134,6 +152,9 @@
         <button onclick="switchTab('pfand')" id="tab-pfand" class="tab-btn px-3.5 py-2 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-white shrink-0">
           ♻️ Pfand & Ledger
         </button>
+        <button onclick="switchTab('stats')" id="tab-stats" class="tab-btn px-3.5 py-2 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-white shrink-0">
+          📊 Stats
+        </button>
       </div>
     </nav>
   </header>
@@ -153,7 +174,7 @@
         <h3 class="font-bold text-slate-800">🔑 Staff & Cashier Access</h3>
         <button onclick="closeLoginModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
       </div>
-      <p class="text-xs text-slate-500">Enter the <strong>Cashier</strong> passcode for full register access, or the <strong>Personnel</strong> passcode to view stock and account balances.</p>
+      <p class="text-xs text-slate-500">Enter the <strong>Cashier</strong> passcode for full register access, or the <strong>Personnel</strong> passcode to view stock, stats, and account balances.</p>
       <div>
         <label class="block text-xs font-semibold text-slate-600 mb-1">Access Passcode</label>
         <div class="flex gap-1.5">
@@ -173,15 +194,18 @@
     </div>
   </div>
 
-  <!-- TEXTUAL RECEIPT MODAL (Customer Sales) -->
+  <!-- CUSTOM VISUAL & TEXTUAL RECEIPT MODAL (Customer Sales) -->
   <div id="receipt-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-3">
       <div class="flex justify-between items-center border-b border-slate-100 pb-2">
-        <h3 id="receipt-modal-title" class="font-bold text-slate-800">📄 Text Receipt</h3>
+        <h3 id="receipt-modal-title" class="font-bold text-slate-800">🧾 Receipt</h3>
         <button onclick="closeReceiptModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
       </div>
-      <pre id="receipt-text-content" class="p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono whitespace-pre-wrap overflow-x-auto max-h-[60vh] leading-relaxed text-slate-800"></pre>
-      <div class="flex justify-end gap-2 pt-1">
+      <div id="receipt-visual-content" class="max-h-[65vh] overflow-y-auto"></div>
+      <div class="flex flex-wrap justify-end gap-2 pt-1">
+        <button onclick="window.print()" class="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+          🖨️ Print / PDF
+        </button>
         <button id="btn-copy-receipt" onclick="copyReceiptText()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
           📋 Copy Text
         </button>
@@ -252,7 +276,7 @@
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeEditBatchModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600">Cancel</button>
-        <button onclick="saveBatchEdit()" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Save Changes</button>
+        <button onclick="saveBatchEdit()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Save Changes</button>
       </div>
     </div>
   </div>
@@ -326,7 +350,7 @@
   </div>
 
   <!-- =========================================================
-       PUBLIC VIEW: CUSTOMER MENU & LIVE STOCK BOARD
+       PUBLIC VIEW: CUSTOMER MENU & LIVE IN-STOCK BOARD
        ========================================================= -->
   <main id="view-menu" class="max-w-6xl mx-auto px-3 pt-4 space-y-4">
     <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
@@ -334,13 +358,9 @@
         <h1 class="font-extrabold text-lg text-slate-900">🥤 Drinks & Snacks Menu</h1>
         <p class="text-xs text-slate-500">Live availability & prices (all prices shown include Pfand deposit).</p>
       </div>
-      <div class="flex items-center gap-2 w-full sm:w-auto">
+      <div class="w-full sm:w-auto">
         <input id="menu-search" type="text" oninput="renderCustomerMenu()" placeholder="🔍 Search drinks or snacks..."
-          class="flex-1 sm:w-64 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-        <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-600 shrink-0 cursor-pointer">
-          <input id="menu-in-stock-only" type="checkbox" onchange="renderCustomerMenu()" class="rounded" />
-          In stock only
-        </label>
+          class="w-full sm:w-64 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
       </div>
     </div>
 
@@ -379,7 +399,7 @@
         <div id="last-sale-toast" class="hidden p-2.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs flex items-center justify-between gap-2">
           <span id="last-sale-toast-label" class="font-bold">✅ Sale saved!</span>
           <button id="last-sale-receipt-btn" type="button" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold shrink-0">
-            📄 Text Receipt
+            📄 Receipt
           </button>
         </div>
 
@@ -461,7 +481,7 @@
     <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="font-bold text-base text-slate-800">🧾 Recent Sales & Receipts (Last 50)</h2>
-        <p class="text-xs text-slate-500">Generate text receipts or undo mistaken sales (restores stock, Pfand, loyalty, tips & balances).</p>
+        <p class="text-xs text-slate-500">View visual/text receipts or undo mistaken sales (restores stock, Pfand, loyalty, tips & balances).</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <div class="flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
@@ -550,7 +570,7 @@
           </div>
         </div>
 
-        <button id="btn-submit-restock" onclick="submitRestock()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-lg text-sm">
+        <button id="btn-submit-restock" onclick="submitRestock()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg text-sm">
           Save Batch & Update Stock
         </button>
       </div>
@@ -765,6 +785,88 @@
   </main>
 
   <!-- =========================================================
+       TAB 5: BASELINE INVENTORY & POPULARITY STATISTICS (STAFF)
+       ========================================================= -->
+  <main id="view-stats" class="hidden max-w-6xl mx-auto px-3 pt-4 space-y-6">
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="font-bold text-base text-slate-800">📊 Inventory & Popularity Statistics (Baseline)</h2>
+        <p class="text-xs text-slate-500">Overview of product sales velocity, estimated gross margin, and current shelf stock.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <label for="stats-timeframe" class="text-xs font-semibold text-slate-500">Period:</label>
+        <select id="stats-timeframe" onchange="renderStatsTab()" class="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold bg-white">
+          <option value="all">All Loaded Sales</option>
+          <option value="30">Last 30 Days</option>
+          <option value="7">Last 7 Days</option>
+          <option value="1">Today</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 4 Baseline KPI Cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="text-xs font-semibold text-slate-500">Product Revenue</div>
+        <div id="stat-revenue" class="text-xl font-extrabold text-emerald-700 mt-1">€0.00</div>
+        <div id="stat-revenue-sub" class="text-[11px] text-slate-400 mt-0.5">0 orders · excl. Pfand</div>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="text-xs font-semibold text-slate-500">Est. Gross Profit</div>
+        <div id="stat-profit" class="text-xl font-extrabold text-sky-800 mt-1">€0.00</div>
+        <div id="stat-profit-sub" class="text-[11px] text-slate-400 mt-0.5">0% margin (after free rewards)</div>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="text-xs font-semibold text-slate-500">On-Shelf Stock Value</div>
+        <div id="stat-stock-val" class="text-xl font-extrabold text-slate-900 mt-1">€0.00</div>
+        <div id="stat-stock-sub" class="text-[11px] text-slate-400 mt-0.5">0 units · €0.00 cost</div>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="text-xs font-semibold text-slate-500">Tips & Loyalty</div>
+        <div id="stat-tips" class="text-xl font-extrabold text-pink-700 mt-1">€0.00</div>
+        <div id="stat-tips-sub" class="text-[11px] text-slate-400 mt-0.5">0 free rewards redeemed</div>
+      </div>
+    </div>
+
+    <!-- Category & Payment Breakdowns -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-2.5">
+        <h3 class="font-bold text-sm text-slate-800">🥤 Sales by Category</h3>
+        <div id="stats-category-list" class="space-y-2"></div>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-2.5">
+        <h3 class="font-bold text-sm text-slate-800">💳 Payment Methods & Order Channels</h3>
+        <div id="stats-payment-list" class="space-y-2"></div>
+      </div>
+    </div>
+
+    <!-- Product Popularity Ranking Table -->
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+      <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+        <div>
+          <h3 class="font-bold text-base text-slate-800">🏆 Product Popularity Ranking</h3>
+          <p class="text-xs text-slate-500">Ranked by units sold during the selected period, paired with live remaining stock.</p>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 text-xs text-slate-500 uppercase">
+              <th class="py-2 px-2">#</th>
+              <th class="py-2 px-2">Product</th>
+              <th class="py-2 px-2">Category</th>
+              <th class="py-2 px-2 text-right">Units Sold</th>
+              <th class="py-2 px-2 text-right">Revenue €</th>
+              <th class="py-2 px-2 text-right">Stock Left</th>
+            </tr>
+          </thead>
+          <tbody id="stats-popularity-body" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================
        APPLICATION LOGIC
        ========================================================= -->
   <script>
@@ -798,6 +900,7 @@
 
     let db = null;
     let editProductResetImage = false;
+    let currentReceiptSaleId = null;
     let state = {
       role: "customer", // 'customer' | 'personnel' | 'cashier'
       publicMenu: [],
@@ -963,7 +1066,7 @@
         : "Read-only log of customer tips (excluded from product revenue).";
 
       if (state.role === "customer") {
-        ["view-register", "view-history", "view-inventory", "view-pfand"].forEach(v => document.getElementById(v).classList.add("hidden"));
+        ["view-register", "view-history", "view-inventory", "view-pfand", "view-stats"].forEach(v => document.getElementById(v).classList.add("hidden"));
         document.getElementById("view-menu").classList.remove("hidden");
       } else if (state.role === "personnel") {
         document.getElementById("view-menu").classList.add("hidden");
@@ -1048,13 +1151,14 @@
       }
 
       if (state.role === "personnel") {
-        const [ratesRes, stockRes, prodRes, batchRes, ledgerRes, tipsRes, receiptsRes] = await Promise.all([
+        const [ratesRes, stockRes, prodRes, batchRes, ledgerRes, salesRes, tipsRes, receiptsRes] = await Promise.all([
           db.from("pfand_rates").select("*"),
           db.from("pfand_stock").select("*"),
           db.from("products").select("*").order("brand", { ascending: true }),
           db.from("batches").select("*").order("expiry_date", { ascending: true }),
           db.from("ledger").select("*").order("created_at", { ascending: false }),
-          db.from("tips").select("*").order("created_at", { ascending: false }).limit(50),
+          db.from("sales").select("*").order("created_at", { ascending: false }).limit(500),
+          db.from("tips").select("*").order("created_at", { ascending: false }).limit(200),
           db.from("restock_receipts").select("*").order("created_at", { ascending: false }).limit(40)
         ]);
 
@@ -1064,6 +1168,7 @@
         state.products = prodRes.data || [];
         state.batches = batchRes.data || [];
         state.ledger = ledgerRes.data || [];
+        state.sales = salesRes.data || [];
         state.tips = tipsRes.data || [];
         state.restockReceipts = receiptsRes.data || [];
 
@@ -1073,6 +1178,7 @@
         renderPfandPool();
         renderTipsTable();
         renderLedgerTable();
+        renderStatsTab();
         setSyncStatus("Live", "emerald");
         return;
       }
@@ -1085,8 +1191,8 @@
         db.from("batches").select("*").order("expiry_date", { ascending: true }),
         db.from("customers").select("*").order("name", { ascending: true }),
         db.from("ledger").select("*").order("created_at", { ascending: false }),
-        db.from("sales").select("*").order("created_at", { ascending: false }).limit(50),
-        db.from("tips").select("*").order("created_at", { ascending: false }).limit(50),
+        db.from("sales").select("*").order("created_at", { ascending: false }).limit(500),
+        db.from("tips").select("*").order("created_at", { ascending: false }).limit(200),
         db.from("restock_receipts").select("*").order("created_at", { ascending: false }).limit(40)
       ]);
 
@@ -1114,6 +1220,7 @@
       renderPfandPool();
       renderTipsTable();
       renderLedgerTable();
+      renderStatsTab();
       setSyncStatus("Live", "emerald");
     }
 
@@ -1124,7 +1231,7 @@
     }
 
     function switchTab(tab) {
-      ["register", "history", "inventory", "pfand"].forEach(t => {
+      ["register", "history", "inventory", "pfand", "stats"].forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
         const btn = document.getElementById(`tab-${t}`);
         btn.className = t === tab
@@ -1133,9 +1240,14 @@
       });
     }
 
-    // PUBLIC CUSTOMER MENU RENDERING (With Preview Thumbnails & Default Fallback)
+    // PUBLIC CUSTOMER MENU RENDERING (In-Stock Items Only — No Sold-Out Clutter)
     function renderCustomerMenuCategories() {
-      const cats = ["All", ...new Set(state.publicMenu.map(p => p.category))];
+      const inStockItems = state.publicMenu.filter(p => (p.stock_remaining || 0) > 0);
+      const cats = ["All", ...new Set(inStockItems.map(p => p.category))];
+      if (!cats.includes(state.menuCategory)) {
+        state.menuCategory = "All";
+      }
+
       document.getElementById("menu-category-pills").innerHTML = cats.map(c => `
         <button onclick="selectMenuCategory('${c}')" class="px-3 py-1 rounded-full border shrink-0 ${
           state.menuCategory === c
@@ -1153,19 +1265,20 @@
 
     function renderCustomerMenu() {
       const q = (document.getElementById("menu-search")?.value || "").toLowerCase().trim();
-      const inStockOnly = document.getElementById("menu-in-stock-only")?.checked || false;
 
       const filtered = state.publicMenu.filter(p => {
+        if ((p.stock_remaining || 0) <= 0) return false;
         const matchCat = state.menuCategory === "All" || p.category === state.menuCategory;
         const label = [p.brand, p.name, p.unit_size].filter(Boolean).join(" ").toLowerCase();
         const matchText = !q || label.includes(q);
-        const matchStock = !inStockOnly || p.stock_remaining > 0;
-        return matchCat && matchText && matchStock;
+        return matchCat && matchText;
       });
 
       const grid = document.getElementById("menu-grid");
       if (filtered.length === 0) {
-        grid.innerHTML = `<div class="col-span-full bg-white p-8 rounded-xl border border-slate-200 text-center text-xs text-slate-400">No items match your filter.</div>`;
+        grid.innerHTML = `<div class="col-span-full bg-white p-8 rounded-xl border border-slate-200 text-center text-xs text-slate-400">${
+          q ? "No available items match your search." : "No items currently in stock."
+        }</div>`;
         return;
       }
 
@@ -1176,7 +1289,7 @@
         const thumbUrl = getProductThumbUrl(p);
 
         return `
-          <div class="p-3.5 rounded-xl border bg-white border-slate-200 flex flex-col justify-between ${stock <= 0 ? "opacity-55" : ""}">
+          <div class="p-3.5 rounded-xl border bg-white border-slate-200 flex flex-col justify-between">
             <div class="flex items-start gap-3">
               <img src="${thumbUrl}" alt="${p.name}" onerror="this.src='${DEFAULT_PRODUCT_IMAGE}'"
                 class="w-14 h-14 rounded-lg object-cover border border-slate-200 shrink-0 bg-slate-800" />
@@ -1195,8 +1308,8 @@
                 <div class="text-[10px] text-slate-400">${pfand > 0 ? `incl. €${pfand.toFixed(2)} Pfand` : "no Pfand"}</div>
               </div>
               <span class="text-[11px] font-semibold px-2 py-0.5 rounded ${
-                stock > 3 ? "bg-emerald-100 text-emerald-800" : stock > 0 ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-700"
-              }">${stock > 0 ? `${stock} in stock` : "Sold out"}</span>
+                stock > 3 ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
+              }">${stock} in stock</span>
             </div>
           </div>
         `;
@@ -1716,7 +1829,100 @@
       toast.classList.remove("hidden");
     }
 
-    // TEXTUAL RECEIPT GENERATION (Customer Sales)
+    // CUSTOM VISUAL & TEXTUAL RECEIPT GENERATION (Customer Sales)
+    function buildVisualReceiptHtml(sale) {
+      const dateStr = new Date(sale.created_at).toLocaleString("de-DE", {
+        day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+      });
+      const cust = state.customers.find(c => c.id === sale.customer_id);
+      const items = (sale.details && sale.details.items) || [];
+      const pfandReturns = (sale.details && sale.details.pfand_returns) || {};
+      const net = parseFloat(sale.net_total);
+
+      const itemsRows = items.length === 0
+        ? `<div class="text-xs text-slate-400 italic py-2">Pfand-only transaction</div>`
+        : items.map(item => {
+            const itemLineTotal = item.isFree ? 0 : (item.unitPrice * item.qty);
+            const chargedPfandUnit = item.pfandChargedUnit !== undefined
+              ? parseFloat(item.pfandChargedUnit)
+              : (item.isFree ? 0 : parseFloat(item.pfandUnit || 0));
+            const pfandLineTotal = chargedPfandUnit * item.qty;
+
+            return `
+              <div class="py-1.5 border-b border-dashed border-slate-200 flex items-start justify-between gap-2 text-xs">
+                <div class="min-w-0 flex-1">
+                  <div class="font-bold text-slate-800">${item.qty}x ${item.label}</div>
+                  <div class="text-[11px] text-slate-500">
+                    ${item.isFree
+                      ? `<span class="text-amber-800 font-semibold">🎁 Loyalty Reward (100% Free incl. Pfand)</span>`
+                      : `Drink €${itemLineTotal.toFixed(2)} + Pfand €${pfandLineTotal.toFixed(2)}`}
+                  </div>
+                </div>
+                <div class="font-bold text-slate-800 shrink-0">
+                  €${(itemLineTotal + pfandLineTotal).toFixed(2)}
+                </div>
+              </div>
+            `;
+          }).join("");
+
+      const returnedEntries = Object.entries(pfandReturns).filter(([_, qty]) => qty > 0);
+      const returnsBlock = returnedEntries.length === 0 ? "" : `
+        <div class="pt-2 border-t border-dashed border-slate-200 space-y-1">
+          <div class="text-[11px] font-bold uppercase text-emerald-700">Returned Empty Pfand</div>
+          ${returnedEntries.map(([type, qty]) => {
+            const rate = state.pfandRates[type] || 0;
+            return `
+              <div class="flex justify-between text-xs text-emerald-700">
+                <span>${qty}x ${type} (€${rate.toFixed(2)})</span>
+                <span class="font-semibold">-€${(qty * rate).toFixed(2)}</span>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+
+      return `
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="text-center border-b border-dashed border-slate-300 pb-3">
+            <div class="font-extrabold text-base tracking-wide text-slate-900">🥤 GETRÄNKEKELLER</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${dateStr}</div>
+            <div class="mt-2 flex flex-wrap justify-center gap-1.5 text-[11px] font-semibold">
+              <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-800">Receipt #${sale.id}</span>
+              <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-900">${sale.sale_type || "Shop"}</span>
+              <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">${sale.payment_method}</span>
+            </div>
+            ${cust ? `<div class="mt-1.5 text-[11px] font-semibold text-slate-600">👤 ${cust.name} · ${cust.visit_count}/5 Loyalty Stamps</div>` : ""}
+          </div>
+
+          <div class="space-y-0.5">${itemsRows}</div>
+          ${returnsBlock}
+
+          <div class="pt-2 border-t border-slate-300 space-y-1 text-xs">
+            <div class="flex justify-between text-slate-600">
+              <span>Items Subtotal</span>
+              <span>€${parseFloat(sale.items_total).toFixed(2)}</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>Pfand Charged</span>
+              <span>+€${parseFloat(sale.pfand_sold_total).toFixed(2)}</span>
+            </div>
+            <div class="flex justify-between text-emerald-700">
+              <span>Pfand Returned</span>
+              <span>-€${parseFloat(sale.pfand_refunded_total).toFixed(2)}</span>
+            </div>
+            <div class="flex justify-between items-center pt-2 mt-1 border-t-2 border-slate-300 text-base font-extrabold text-slate-900">
+              <span>NET TOTAL</span>
+              <span>${net >= 0 ? "" : "-"}€${Math.abs(net).toFixed(2)}</span>
+            </div>
+          </div>
+
+          <div class="text-center text-[11px] text-slate-400 pt-1 border-t border-dashed border-slate-200">
+            Thank you for your visit!
+          </div>
+        </div>
+      `;
+    }
+
     function buildTextReceipt(sale) {
       const dateStr = new Date(sale.created_at).toLocaleString("de-DE", {
         day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
@@ -1790,8 +1996,9 @@
         alert("Receipt not found in recent history.");
         return;
       }
-      document.getElementById("receipt-modal-title").textContent = `📄 Receipt #${sale.id}`;
-      document.getElementById("receipt-text-content").textContent = buildTextReceipt(sale);
+      currentReceiptSaleId = saleId;
+      document.getElementById("receipt-modal-title").textContent = `🧾 Receipt #${sale.id}`;
+      document.getElementById("receipt-visual-content").innerHTML = buildVisualReceiptHtml(sale);
       const copyBtn = document.getElementById("btn-copy-receipt");
       copyBtn.textContent = "📋 Copy Text";
       document.getElementById("receipt-modal").classList.remove("hidden");
@@ -1799,10 +2006,13 @@
 
     function closeReceiptModal() {
       document.getElementById("receipt-modal").classList.add("hidden");
+      currentReceiptSaleId = null;
     }
 
     async function copyReceiptText() {
-      const text = document.getElementById("receipt-text-content").textContent;
+      const sale = state.sales.find(s => s.id === currentReceiptSaleId);
+      if (!sale) return;
+      const text = buildTextReceipt(sale);
       const btn = document.getElementById("btn-copy-receipt");
       try {
         await navigator.clipboard.writeText(text);
@@ -1841,7 +2051,7 @@
         const custName = cust ? cust.name.toLowerCase() : "";
         const itemsText = ((s.details && s.details.items) || []).map(i => i.label.toLowerCase()).join(" ");
         return `#${s.id}`.includes(q) || custName.includes(q) || itemsText.includes(q) || s.payment_method.toLowerCase().includes(q);
-      });
+      }).slice(0, 50);
 
       if (filtered.length === 0) {
         container.innerHTML = `<div class="bg-white p-8 rounded-xl border border-slate-200 text-center text-xs text-slate-400">No matching receipts found.</div>`;
@@ -2759,14 +2969,14 @@
       const isCashier = state.role === "cashier";
 
       const totalTips = state.tips.reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
-      badge.textContent = `Total Tips (Last 50): €${totalTips.toFixed(2)}`;
+      badge.textContent = `Total Tips: €${totalTips.toFixed(2)}`;
 
       if (state.tips.length === 0) {
         tbody.innerHTML = `<tr><td colspan="4" class="py-4 text-center text-xs text-slate-400">No tips recorded yet.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = state.tips.map(t => {
+      tbody.innerHTML = state.tips.slice(0, 50).map(t => {
         const dateStr = new Date(t.created_at).toLocaleString("de-DE", {
           day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
         });
@@ -2834,6 +3044,200 @@
             <td class="py-2 px-2 text-sm">${l.reason}</td>
             <td class="py-2 px-2 text-right font-bold ${amt >= 0 ? "text-emerald-600" : "text-rose-600"}">
               ${amt >= 0 ? "+" : ""}€${amt.toFixed(2)}
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // BASELINE INVENTORY & POPULARITY STATISTICS (PHASE 4)
+    function renderStatsTab() {
+      const tfVal = document.getElementById("stats-timeframe")?.value || "all";
+      const now = new Date();
+      let cutoff = null;
+
+      if (tfVal === "1") {
+        cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      } else if (tfVal !== "all") {
+        const days = parseInt(tfVal);
+        cutoff = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+      }
+
+      const filteredSales = state.sales.filter(s => {
+        if (!cutoff) return true;
+        return new Date(s.created_at) >= cutoff;
+      });
+
+      const filteredTips = state.tips.filter(t => {
+        if (!cutoff) return true;
+        return new Date(t.created_at) >= cutoff;
+      });
+
+      // Live on-shelf stock value (always current)
+      const stockByProduct = {};
+      let shelfUnits = 0;
+      let shelfRetailVal = 0;
+      let shelfCostVal = 0;
+
+      state.batches.forEach(b => {
+        if (b.quantity_remaining > 0 && !b.is_spoiled) {
+          stockByProduct[b.product_id] = (stockByProduct[b.product_id] || 0) + b.quantity_remaining;
+          shelfUnits += b.quantity_remaining;
+          shelfRetailVal += b.quantity_remaining * (parseFloat(b.sell_unit_price) || 0);
+          shelfCostVal += b.quantity_remaining * (parseFloat(b.buy_unit_price) || 0);
+        }
+      });
+
+      // Sales & item popularity aggregation
+      let totalRevenue = 0;
+      let totalCogs = 0;
+      let freeRewardsCount = 0;
+
+      const prodStats = {};
+      const catStats = {};
+      const payStats = { Cash: { count: 0, net: 0 }, Paypal: { count: 0, net: 0 }, Bank: { count: 0, net: 0 } };
+      const channelStats = { "Shop": 0, "Private Order": 0 };
+
+      filteredSales.forEach(s => {
+        totalRevenue += parseFloat(s.items_total) || 0;
+        const pm = s.payment_method || "Cash";
+        if (!payStats[pm]) payStats[pm] = { count: 0, net: 0 };
+        payStats[pm].count += 1;
+        payStats[pm].net += parseFloat(s.net_total) || 0;
+
+        const st = s.sale_type || "Shop";
+        channelStats[st] = (channelStats[st] || 0) + 1;
+
+        const items = (s.details && s.details.items) || [];
+        items.forEach(item => {
+          const qty = parseInt(item.qty) || 0;
+          if (qty <= 0) return;
+
+          const batch = state.batches.find(b => b.id === item.batchId);
+          const prodId = item.productId || (batch ? batch.product_id : null);
+          const prod = state.products.find(p => p.id === prodId);
+          const buyUnit = batch ? (parseFloat(batch.buy_unit_price) || 0) : 0;
+          const lineRev = item.isFree ? 0 : (parseFloat(item.unitPrice) || 0) * qty;
+
+          totalCogs += buyUnit * qty;
+          if (item.isFree) freeRewardsCount += qty;
+
+          const key = prod ? `p_${prod.id}` : `lbl_${item.label}`;
+          if (!prodStats[key]) {
+            prodStats[key] = {
+              prodId: prod ? prod.id : null,
+              label: prod ? formatProductLabel(prod) : item.label.replace(/\s*\([^)]*\)\s*$/, ""),
+              category: prod ? prod.category : "Other",
+              unitsSold: 0,
+              freeUnits: 0,
+              revenue: 0
+            };
+          }
+          prodStats[key].unitsSold += qty;
+          if (item.isFree) prodStats[key].freeUnits += qty;
+          prodStats[key].revenue += lineRev;
+
+          const cat = prod ? prod.category : "Other";
+          if (!catStats[cat]) catStats[cat] = { units: 0, revenue: 0 };
+          catStats[cat].units += qty;
+          catStats[cat].revenue += lineRev;
+        });
+      });
+
+      const grossProfit = totalRevenue - totalCogs;
+      const marginPct = totalRevenue > 0 ? ((grossProfit / totalRevenue) * 100).toFixed(0) : "0";
+      const totalTips = filteredTips.reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
+
+      document.getElementById("stat-revenue").textContent = `€${totalRevenue.toFixed(2)}`;
+      document.getElementById("stat-revenue-sub").textContent = `${filteredSales.length} order${filteredSales.length === 1 ? "" : "s"} · excl. Pfand`;
+
+      document.getElementById("stat-profit").textContent = `€${grossProfit.toFixed(2)}`;
+      document.getElementById("stat-profit-sub").textContent = `${marginPct}% margin · €${totalCogs.toFixed(2)} cost`;
+
+      document.getElementById("stat-stock-val").textContent = `€${shelfRetailVal.toFixed(2)}`;
+      document.getElementById("stat-stock-sub").textContent = `${shelfUnits} units · €${shelfCostVal.toFixed(2)} cost`;
+
+      document.getElementById("stat-tips").textContent = `€${totalTips.toFixed(2)}`;
+      document.getElementById("stat-tips-sub").textContent = `${freeRewardsCount} free loyalty reward${freeRewardsCount === 1 ? "" : "s"}`;
+
+      // Category breakdown
+      const catEntries = Object.entries(catStats).sort((a, b) => b[1].units - a[1].units);
+      const totalCatUnits = catEntries.reduce((sum, [_, v]) => sum + v.units, 0);
+      document.getElementById("stats-category-list").innerHTML = catEntries.length === 0
+        ? `<p class="text-xs text-slate-400">No item sales in this period.</p>`
+        : catEntries.map(([cat, data]) => {
+            const pct = totalCatUnits > 0 ? Math.round((data.units / totalCatUnits) * 100) : 0;
+            return `
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <span class="font-bold text-slate-700">${cat}</span>
+                  <span class="text-slate-500">${data.units} sold (${pct}%) · <strong>€${data.revenue.toFixed(2)}</strong></span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div class="h-full bg-emerald-500 rounded-full" style="width: ${pct}%"></div>
+                </div>
+              </div>
+            `;
+          }).join("");
+
+      // Payment & channel breakdown
+      const payHtml = Object.entries(payStats).map(([pm, data]) => `
+        <div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+          <span class="font-bold text-slate-700">${pm}</span>
+          <span class="text-slate-600">${data.count} tx · <strong>€${data.net.toFixed(2)}</strong> net</span>
+        </div>
+      `).join("");
+
+      const channelHtml = `
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <span>🏪 Shop Orders: <strong class="text-slate-700">${channelStats["Shop"] || 0}</strong></span>
+          <span>📦 Private Orders: <strong class="text-slate-700">${channelStats["Private Order"] || 0}</strong></span>
+        </div>
+      `;
+      document.getElementById("stats-payment-list").innerHTML = payHtml + channelHtml;
+
+      // Popularity table (include unsold catalog items at bottom with 0 sold for restock visibility)
+      state.products.forEach(p => {
+        const key = `p_${p.id}`;
+        if (!prodStats[key]) {
+          prodStats[key] = {
+            prodId: p.id,
+            label: formatProductLabel(p),
+            category: p.category,
+            unitsSold: 0,
+            freeUnits: 0,
+            revenue: 0
+          };
+        }
+      });
+
+      const ranked = Object.values(prodStats).sort((a, b) => b.unitsSold - a.unitsSold || b.revenue - a.revenue);
+      const tbody = document.getElementById("stats-popularity-body");
+      if (ranked.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-xs text-slate-400">No product data available yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = ranked.map((row, idx) => {
+        const stockLeft = row.prodId ? (stockByProduct[row.prodId] || 0) : 0;
+        const stockBadge = stockLeft > 3
+          ? "bg-emerald-100 text-emerald-800"
+          : stockLeft > 0
+          ? "bg-amber-100 text-amber-800"
+          : "bg-rose-100 text-rose-700";
+
+        return `
+          <tr>
+            <td class="py-2 px-2 text-xs font-bold text-slate-400">#${idx + 1}</td>
+            <td class="py-2 px-2 font-medium">
+              ${row.label}
+              ${row.freeUnits > 0 ? `<span class="ml-1 text-[10px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-bold">🎁 ${row.freeUnits} free</span>` : ""}
+            </td>
+            <td class="py-2 px-2 text-xs text-slate-500">${row.category}</td>
+            <td class="py-2 px-2 text-right font-bold">${row.unitsSold}</td>
+            <td class="py-2 px-2 text-right font-semibold text-emerald-700">€${row.revenue.toFixed(2)}</td>
+            <td class="py-2 px-2 text-right">
+              <span class="px-2 py-0.5 rounded text-[11px] font-bold ${stockBadge}">${stockLeft} left</span>
             </td>
           </tr>
         `;
