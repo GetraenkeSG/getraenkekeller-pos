@@ -37,6 +37,9 @@
     html.dark .bg-amber-100 { background-color: rgba(120, 53, 15, 0.5) !important; }
     html.dark .text-amber-900, html.dark .text-amber-800 { color: #fcd34d !important; }
     html.dark .border-amber-300 { border-color: rgba(217, 119, 6, 0.5) !important; }
+    html.dark .bg-orange-50 { background-color: rgba(154, 52, 18, 0.35) !important; }
+    html.dark .border-orange-300 { border-color: rgba(249, 115, 22, 0.55) !important; }
+    html.dark .text-orange-700 { color: #fb923c !important; }
     html.dark .bg-rose-50 { background-color: rgba(136, 19, 55, 0.3) !important; }
     html.dark .bg-rose-100 { background-color: rgba(136, 19, 55, 0.45) !important; }
     html.dark .border-rose-200 { border-color: rgba(225, 29, 72, 0.45) !important; }
@@ -413,6 +416,8 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-500 mb-1">Customer (Loyalty: 5 Stamps = 1 Free Item)</label>
+          <input id="customer-search" type="text" oninput="renderCustomers()" placeholder="🔍 Search customer name..."
+            class="w-full px-2.5 py-1.5 mb-1.5 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
           <select id="customer-select" onchange="updateCustomerBanner()" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-sm bg-white">
             <option value="">Walk-in Customer (No Loyalty)</option>
           </select>
@@ -439,8 +444,8 @@
             <span>Pfand Returned:</span>
             <span id="sum-pfand-ret">-€0.00</span>
           </div>
-          <div class="flex justify-between text-lg font-extrabold text-slate-900 pt-2 border-t border-slate-200">
-            <span>NET TOTAL:</span>
+          <div id="sum-net-row" class="flex justify-between items-center text-lg font-extrabold text-slate-900 pt-2 mt-1 border-t border-slate-200 rounded-lg px-2 py-1.5 transition-colors">
+            <span id="sum-net-label">NET TOTAL:</span>
             <span id="sum-net">€0.00</span>
           </div>
         </div>
@@ -459,13 +464,13 @@
         </div>
 
         <div class="grid grid-cols-3 gap-2 pt-1">
-          <button onclick="completeSale('Cash')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold py-3 rounded-xl text-sm shadow-sm">
+          <button id="btn-pay-Cash" onclick="completeSale('Cash')" class="pay-btn bg-emerald-600 hover:bg-emerald-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3 rounded-xl text-sm shadow-sm">
             💵 Cash
           </button>
-          <button onclick="completeSale('Paypal')" class="bg-sky-600 hover:bg-sky-700 active:scale-95 text-white font-bold py-3 rounded-xl text-sm shadow-sm">
+          <button id="btn-pay-Paypal" onclick="completeSale('Paypal')" class="pay-btn bg-sky-600 hover:bg-sky-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3 rounded-xl text-sm shadow-sm">
             🅿️ Paypal
           </button>
-          <button onclick="completeSale('Bank')" class="bg-amber-600 hover:bg-amber-700 active:scale-95 text-white font-bold py-3 rounded-xl text-sm shadow-sm">
+          <button id="btn-pay-Bank" onclick="completeSale('Bank')" class="pay-btn bg-amber-600 hover:bg-amber-700 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3 rounded-xl text-sm shadow-sm">
             🏦 Bank
           </button>
         </div>
@@ -901,8 +906,13 @@
     let db = null;
     let editProductResetImage = false;
     let currentReceiptSaleId = null;
+    let isCheckingOut = false;
+    let isRefreshing = false;
+    let lastAutoSyncMs = 0;
+
     let state = {
       role: "customer", // 'customer' | 'personnel' | 'cashier'
+      accountBalances: { Cash: 0, Paypal: 0, Bank: 0 },
       publicMenu: [],
       products: [],
       batches: [],
@@ -995,6 +1005,25 @@
     function toggleTheme() {
       applyTheme(!document.documentElement.classList.contains("dark"));
     }
+
+    // MULTI-DEVICE AUTO-SYNC ON TAB FOCUS / UNLOCK
+    function triggerAutoSync() {
+      if (!db || isCheckingOut || isRefreshing) return;
+      const now = Date.now();
+      if (now - lastAutoSyncMs < 3000) return;
+      lastAutoSyncMs = now;
+      refreshAllData();
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        triggerAutoSync();
+      }
+    });
+
+    window.addEventListener("focus", () => {
+      triggerAutoSync();
+    });
 
     // INITIALIZE
     window.addEventListener("DOMContentLoaded", async () => {
@@ -1139,40 +1168,93 @@
 
     // DATA LOADING PER ROLE
     async function refreshAllData() {
+      if (isRefreshing) return;
+      isRefreshing = true;
       setSyncStatus("Syncing...", "amber");
 
-      if (state.role === "customer") {
-        const { data } = await db.from("public_menu").select("*").order("brand", { ascending: true });
-        state.publicMenu = data || [];
-        renderCustomerMenuCategories();
-        renderCustomerMenu();
-        setSyncStatus("Live", "emerald");
-        return;
-      }
+      try {
+        if (state.role === "customer") {
+          const { data } = await db.from("public_menu").select("*").order("brand", { ascending: true });
+          state.publicMenu = data || [];
+          renderCustomerMenuCategories();
+          renderCustomerMenu();
+          setSyncStatus("Live", "emerald");
+          return;
+        }
 
-      if (state.role === "personnel") {
-        const [ratesRes, stockRes, prodRes, batchRes, ledgerRes, salesRes, tipsRes, receiptsRes] = await Promise.all([
+        if (state.role === "personnel") {
+          const [balRes, ratesRes, stockRes, prodRes, batchRes, ledgerRes, salesRes, tipsRes, receiptsRes] = await Promise.all([
+            db.from("account_balances").select("*"),
+            db.from("pfand_rates").select("*"),
+            db.from("pfand_stock").select("*"),
+            db.from("products").select("*").order("brand", { ascending: true }),
+            db.from("batches").select("*").order("expiry_date", { ascending: true }),
+            db.from("ledger").select("*").order("created_at", { ascending: false }).limit(250),
+            db.from("sales").select("*").order("created_at", { ascending: false }).limit(500),
+            db.from("tips").select("*").order("created_at", { ascending: false }).limit(200),
+            db.from("restock_receipts").select("*").order("created_at", { ascending: false }).limit(40)
+          ]);
+
+          applyBalancesData(balRes.data);
+          state.pfandRates = {};
+          (ratesRes.data || []).forEach(r => state.pfandRates[r.type] = parseFloat(r.value));
+          state.pfandStock = stockRes.data || [];
+          state.products = prodRes.data || [];
+          state.batches = batchRes.data || [];
+          state.ledger = ledgerRes.data || [];
+          state.sales = salesRes.data || [];
+          state.tips = tipsRes.data || [];
+          state.restockReceipts = receiptsRes.data || [];
+
+          renderBalances();
+          renderBatchesTable();
+          renderProductsCatalogTable();
+          renderPfandPool();
+          renderTipsTable();
+          renderLedgerTable();
+          renderStatsTab();
+          setSyncStatus("Live", "emerald");
+          return;
+        }
+
+        // Cashier: full operational dataset
+        const [balRes, ratesRes, stockRes, prodRes, batchRes, custRes, ledgerRes, salesRes, tipsRes, receiptsRes] = await Promise.all([
+          db.from("account_balances").select("*"),
           db.from("pfand_rates").select("*"),
           db.from("pfand_stock").select("*"),
           db.from("products").select("*").order("brand", { ascending: true }),
           db.from("batches").select("*").order("expiry_date", { ascending: true }),
-          db.from("ledger").select("*").order("created_at", { ascending: false }),
+          db.from("customers").select("*").order("name", { ascending: true }),
+          db.from("ledger").select("*").order("created_at", { ascending: false }).limit(250),
           db.from("sales").select("*").order("created_at", { ascending: false }).limit(500),
           db.from("tips").select("*").order("created_at", { ascending: false }).limit(200),
           db.from("restock_receipts").select("*").order("created_at", { ascending: false }).limit(40)
         ]);
 
+        applyBalancesData(balRes.data);
         state.pfandRates = {};
         (ratesRes.data || []).forEach(r => state.pfandRates[r.type] = parseFloat(r.value));
         state.pfandStock = stockRes.data || [];
         state.products = prodRes.data || [];
         state.batches = batchRes.data || [];
+        state.customers = custRes.data || [];
         state.ledger = ledgerRes.data || [];
         state.sales = salesRes.data || [];
         state.tips = tipsRes.data || [];
         state.restockReceipts = receiptsRes.data || [];
 
+        // Clamp any cart lines if another device reduced batch stock while tab was idle
+        clampCartToLiveStock();
+
         renderBalances();
+        renderCategories();
+        renderProductGrid();
+        renderCart();
+        renderPfandReturnControls();
+        renderCustomers();
+        renderSalesHistory();
+        renderRestockDropdown();
+        renderExistingReceiptsDropdown();
         renderBatchesTable();
         renderProductsCatalogTable();
         renderPfandPool();
@@ -1180,48 +1262,36 @@
         renderLedgerTable();
         renderStatsTab();
         setSyncStatus("Live", "emerald");
-        return;
+      } finally {
+        isRefreshing = false;
       }
+    }
 
-      // Cashier: full operational dataset
-      const [ratesRes, stockRes, prodRes, batchRes, custRes, ledgerRes, salesRes, tipsRes, receiptsRes] = await Promise.all([
-        db.from("pfand_rates").select("*"),
-        db.from("pfand_stock").select("*"),
-        db.from("products").select("*").order("brand", { ascending: true }),
-        db.from("batches").select("*").order("expiry_date", { ascending: true }),
-        db.from("customers").select("*").order("name", { ascending: true }),
-        db.from("ledger").select("*").order("created_at", { ascending: false }),
-        db.from("sales").select("*").order("created_at", { ascending: false }).limit(500),
-        db.from("tips").select("*").order("created_at", { ascending: false }).limit(200),
-        db.from("restock_receipts").select("*").order("created_at", { ascending: false }).limit(40)
-      ]);
+    function applyBalancesData(rows) {
+      const totals = { Cash: 0, Paypal: 0, Bank: 0 };
+      (rows || []).forEach(r => {
+        if (totals[r.account] !== undefined) {
+          totals[r.account] = parseFloat(r.balance) || 0;
+        }
+      });
+      state.accountBalances = totals;
+    }
 
-      state.pfandRates = {};
-      (ratesRes.data || []).forEach(r => state.pfandRates[r.type] = parseFloat(r.value));
-      state.pfandStock = stockRes.data || [];
-      state.products = prodRes.data || [];
-      state.batches = batchRes.data || [];
-      state.customers = custRes.data || [];
-      state.ledger = ledgerRes.data || [];
-      state.sales = salesRes.data || [];
-      state.tips = tipsRes.data || [];
-      state.restockReceipts = receiptsRes.data || [];
-
-      renderBalances();
-      renderCategories();
-      renderProductGrid();
-      renderPfandReturnControls();
-      renderCustomers();
-      renderSalesHistory();
-      renderRestockDropdown();
-      renderExistingReceiptsDropdown();
-      renderBatchesTable();
-      renderProductsCatalogTable();
-      renderPfandPool();
-      renderTipsTable();
-      renderLedgerTable();
-      renderStatsTab();
-      setSyncStatus("Live", "emerald");
+    function clampCartToLiveStock() {
+      if (state.cart.length === 0) return;
+      const usedByBatch = {};
+      const updated = [];
+      for (const item of state.cart) {
+        const batch = state.batches.find(b => b.id === item.batchId && !b.is_spoiled);
+        if (!batch || batch.quantity_remaining <= 0) continue;
+        const already = usedByBatch[batch.id] || 0;
+        const allowed = Math.min(item.qty, Math.max(0, batch.quantity_remaining - already));
+        if (allowed > 0) {
+          usedByBatch[batch.id] = already + allowed;
+          updated.push({ ...item, qty: allowed });
+        }
+      }
+      state.cart = updated;
     }
 
     function setSyncStatus(text, color) {
@@ -1316,16 +1386,11 @@
       }).join("");
     }
 
-    // LIVE DRAWER BALANCES
+    // LIVE DRAWER BALANCES (From PostgreSQL account_balances view)
     function renderBalances() {
-      const totals = { Cash: 0, Paypal: 0, Bank: 0 };
-      state.ledger.forEach(entry => {
-        if (totals[entry.account] !== undefined) {
-          totals[entry.account] += parseFloat(entry.amount);
-        }
-      });
       ["Cash", "Paypal", "Bank"].forEach(acc => {
-        document.getElementById(`bal-${acc}`).textContent = `€${totals[acc].toFixed(2)}`;
+        const val = state.accountBalances[acc] || 0;
+        document.getElementById(`bal-${acc}`).textContent = `€${val.toFixed(2)}`;
       });
     }
 
@@ -1547,6 +1612,13 @@
       return `${y}-${m}-${day}`;
     }
 
+    function getLocalDayBounds(dateInput = new Date()) {
+      const d = new Date(dateInput);
+      const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+      const end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0);
+      return { startIso: start.toISOString(), endIso: end.toISOString() };
+    }
+
     function hasShopPurchaseToday(custId) {
       const todayKey = getLocalDateKey(new Date());
       return state.sales.some(s =>
@@ -1558,12 +1630,30 @@
       );
     }
 
+    // CUSTOMER LIST WITH SEARCH FILTER
     function renderCustomers() {
       const sel = document.getElementById("customer-select");
+      const searchInput = document.getElementById("customer-search");
+      const q = (searchInput?.value || "").toLowerCase().trim();
       const currentVal = sel.value;
-      sel.innerHTML = `<option value="">Walk-in Customer (No Loyalty)</option>` +
-        state.customers.map(c => `<option value="${c.id}">${c.name} (${c.visit_count}/5 stamps)</option>`).join("");
-      sel.value = currentVal;
+
+      const filtered = state.customers.filter(c => {
+        if (!q) return true;
+        return c.name.toLowerCase().includes(q) || String(c.id) === currentVal;
+      });
+
+      const defaultOptionLabel = q
+        ? `Walk-in Customer (${filtered.length} matching)`
+        : "Walk-in Customer (No Loyalty)";
+
+      sel.innerHTML = `<option value="">${defaultOptionLabel}</option>` +
+        filtered.map(c => `<option value="${c.id}">${c.name} (${c.visit_count}/5 stamps)</option>`).join("");
+
+      if (currentVal && filtered.some(c => String(c.id) === String(currentVal))) {
+        sel.value = currentVal;
+      } else {
+        sel.value = "";
+      }
       updateCustomerBanner();
     }
 
@@ -1601,6 +1691,8 @@
       if (!name || !name.trim()) return;
       const { data, error } = await db.from("customers").insert([{ name: name.trim(), visit_count: 0 }]).select();
       if (error) { alert(error.message); return; }
+      const searchInput = document.getElementById("customer-search");
+      if (searchInput) searchInput.value = "";
       await refreshAllData();
       if (data && data[0]) {
         document.getElementById("customer-select").value = data[0].id;
@@ -1666,25 +1758,56 @@
         pfandRefunded += qty * (state.pfandRates[type] || 0);
       });
 
-      const netTotal = itemsTotal + pfandSold - pfandRefunded;
+      const netTotal = parseFloat((itemsTotal + pfandSold - pfandRefunded).toFixed(2));
       const tipVal = Math.max(0, parseFloat(document.getElementById("tip-amount")?.value) || 0);
 
       document.getElementById("sum-items").textContent = `€${itemsTotal.toFixed(2)}`;
       document.getElementById("sum-pfand-sold").textContent = `+€${pfandSold.toFixed(2)}`;
       document.getElementById("sum-pfand-ret").textContent = `-€${pfandRefunded.toFixed(2)}`;
-      document.getElementById("sum-net").textContent = `€${netTotal.toFixed(2)}`;
+
+      // Green for customer paying (> 0), Orange for customer payout (< 0), Neutral at €0.00
+      const netRow = document.getElementById("sum-net-row");
+      const netLabel = document.getElementById("sum-net-label");
+      const netVal = document.getElementById("sum-net");
+
+      if (netTotal > 0) {
+        netRow.className = "flex justify-between items-center text-lg font-extrabold text-emerald-700 pt-2 mt-1 border-t border-slate-200 rounded-lg px-2 py-1.5 transition-colors";
+        netLabel.textContent = "NET TOTAL:";
+        netVal.textContent = `€${netTotal.toFixed(2)}`;
+      } else if (netTotal < 0) {
+        netRow.className = "flex justify-between items-center text-lg font-extrabold bg-orange-50 border border-orange-300 text-orange-700 mt-1.5 rounded-lg px-2.5 py-2 transition-colors";
+        netLabel.textContent = "NET PAYOUT:";
+        netVal.textContent = `-€${Math.abs(netTotal).toFixed(2)}`;
+      } else {
+        netRow.className = "flex justify-between items-center text-lg font-extrabold text-slate-900 pt-2 mt-1 border-t border-slate-200 rounded-lg px-2 py-1.5 transition-colors";
+        netLabel.textContent = "NET TOTAL:";
+        netVal.textContent = "€0.00";
+      }
 
       const tipNote = document.getElementById("tip-collected-note");
       if (tipVal > 0) {
-        document.getElementById("sum-with-tip").textContent = `€${(netTotal + tipVal).toFixed(2)}`;
+        const combined = netTotal + tipVal;
+        document.getElementById("sum-with-tip").textContent = `${combined >= 0 ? "" : "-"}€${Math.abs(combined).toFixed(2)}`;
         tipNote.classList.remove("hidden");
       } else {
         tipNote.classList.add("hidden");
       }
     }
 
-    // COMPLETE CHECKOUT
+    function setPayButtonsLocked(locked, activeMethod = null) {
+      const defaults = { Cash: "💵 Cash", Paypal: "🅿️ Paypal", Bank: "🏦 Bank" };
+      ["Cash", "Paypal", "Bank"].forEach(method => {
+        const btn = document.getElementById(`btn-pay-${method}`);
+        if (!btn) return;
+        btn.disabled = locked;
+        btn.textContent = locked && method === activeMethod ? "⏳ Saving..." : defaults[method];
+      });
+    }
+
+    // ATOMIC CHECKOUT WITH DOUBLE-TAP GUARD
     async function completeSale(paymentMethod) {
+      if (isCheckingOut) return;
+
       const hasReturnedPfand = Object.values(state.pfandReturns).some(q => q > 0);
       const rawTip = parseFloat(document.getElementById("tip-amount")?.value) || 0;
       const tipAmount = rawTip > 0 ? parseFloat(rawTip.toFixed(2)) : 0;
@@ -1699,134 +1822,50 @@
         return;
       }
 
+      isCheckingOut = true;
+      setPayButtonsLocked(true, paymentMethod);
       setSyncStatus("Saving...", "amber");
-      let itemsTotal = 0;
-      let pfandSold = 0;
-      let freeItemUsed = false;
 
-      const snapshotItems = state.cart.map(item => {
-        if (item.isFree) {
-          freeItemUsed = true;
-          return { ...item, pfandChargedUnit: 0 };
-        } else {
-          itemsTotal += item.unitPrice * item.qty;
-          pfandSold += item.pfandUnit * item.qty;
-          return { ...item, pfandChargedUnit: item.pfandUnit };
+      try {
+        const custId = parseInt(document.getElementById("customer-select").value) || null;
+        const { startIso, endIso } = getLocalDayBounds(new Date());
+
+        const { data: rpcRes, error: rpcErr } = await db.rpc("process_sale", {
+          p_customer_id: custId,
+          p_payment_method: paymentMethod,
+          p_sale_type: state.saleType,
+          p_items: state.cart,
+          p_pfand_returns: state.pfandReturns,
+          p_tip_amount: tipAmount,
+          p_local_day_start: startIso,
+          p_local_day_end: endIso
+        });
+
+        if (rpcErr) {
+          alert("Checkout failed: " + rpcErr.message);
+          await refreshAllData();
+          return;
         }
-      });
 
-      let pfandRefunded = 0;
-      Object.entries(state.pfandReturns).forEach(([type, qty]) => {
-        pfandRefunded += qty * (state.pfandRates[type] || 0);
-      });
+        const saleId = rpcRes.sale_id;
+        const netTotal = parseFloat(rpcRes.net_total);
 
-      const netTotal = parseFloat((itemsTotal + pfandSold - pfandRefunded).toFixed(2));
-      const custId = parseInt(document.getElementById("customer-select").value) || null;
-      const currentSaleType = state.saleType;
+        clearCart();
+        document.getElementById("customer-select").value = "";
+        const custSearch = document.getElementById("customer-search");
+        if (custSearch) custSearch.value = "";
+        await refreshAllData();
 
-      const { data: saleData, error: saleErr } = await db.from("sales").insert([{
-        customer_id: custId,
-        payment_method: paymentMethod,
-        sale_type: currentSaleType,
-        items_total: itemsTotal.toFixed(2),
-        pfand_sold_total: pfandSold.toFixed(2),
-        pfand_refunded_total: pfandRefunded.toFixed(2),
-        net_total: netTotal.toFixed(2),
-        details: { items: snapshotItems, pfand_returns: state.pfandReturns }
-      }]).select();
-
-      if (saleErr) { alert("Error saving sale: " + saleErr.message); return; }
-      const saleId = saleData[0].id;
-
-      for (const item of state.cart) {
-        const batch = state.batches.find(b => b.id === item.batchId);
-        if (batch) {
-          const newRem = Math.max(0, batch.quantity_remaining - item.qty);
-          await db.from("batches").update({ quantity_remaining: newRem }).eq("id", batch.id);
-        }
+        const toast = document.getElementById("last-sale-toast");
+        const tipTag = tipAmount > 0 ? ` + €${tipAmount.toFixed(2)} tip` : "";
+        const netTag = netTotal >= 0 ? `€${netTotal.toFixed(2)}` : `-€${Math.abs(netTotal).toFixed(2)} payout`;
+        document.getElementById("last-sale-toast-label").textContent = `✅ Receipt #${saleId} (${netTag}${tipTag}) saved!`;
+        document.getElementById("last-sale-receipt-btn").onclick = () => openTextReceipt(saleId);
+        toast.classList.remove("hidden");
+      } finally {
+        isCheckingOut = false;
+        setPayButtonsLocked(false);
       }
-
-      for (const [type, qty] of Object.entries(state.pfandReturns)) {
-        if (qty > 0) {
-          const current = state.pfandStock.find(s => s.type === type);
-          const newQty = (current ? current.quantity : 0) + qty;
-          await db.from("pfand_stock").update({ quantity: newQty }).eq("type", type);
-        }
-      }
-
-      if (netTotal !== 0) {
-        const reason = state.cart.length === 0 ? `Pfand Return #${saleId}` : `${currentSaleType} #${saleId}`;
-        await db.from("ledger").insert([{
-          account: paymentMethod,
-          amount: netTotal,
-          reason: reason,
-          reference_sale_id: saleId
-        }]);
-      }
-
-      if (tipAmount > 0) {
-        const { error: tipErr } = await db.from("tips").insert([{
-          sale_id: saleId,
-          payment_method: paymentMethod,
-          amount: tipAmount
-        }]);
-        if (tipErr) {
-          alert("Sale saved, but error logging tip: " + tipErr.message);
-        } else {
-          await db.from("ledger").insert([{
-            account: paymentMethod,
-            amount: tipAmount,
-            reason: `Customer Tip (Receipt #${saleId})`,
-            reference_sale_id: saleId
-          }]);
-        }
-      }
-
-      if (custId && state.cart.length > 0) {
-        const cust = state.customers.find(c => c.id === custId);
-        if (cust) {
-          let nextCount = cust.visit_count;
-
-          if (freeItemUsed) {
-            nextCount = 0;
-          } else if (currentSaleType === "Private Order") {
-            nextCount = cust.visit_count + 1;
-          } else {
-            const todayKey = getLocalDateKey(new Date());
-            const { data: custSales } = await db
-              .from("sales")
-              .select("id, created_at, sale_type, details")
-              .eq("customer_id", custId)
-              .order("created_at", { ascending: false })
-              .limit(30);
-
-            const todaysShopItemSales = (custSales || []).filter(s =>
-              (s.sale_type || "Shop") === "Shop" &&
-              getLocalDateKey(s.created_at) === todayKey &&
-              Array.isArray(s.details?.items) &&
-              s.details.items.length > 0
-            );
-
-            if (todaysShopItemSales.length <= 1) {
-              nextCount = cust.visit_count + 1;
-            }
-          }
-
-          if (nextCount !== cust.visit_count) {
-            await db.from("customers").update({ visit_count: nextCount }).eq("id", custId);
-          }
-        }
-      }
-
-      clearCart();
-      document.getElementById("customer-select").value = "";
-      await refreshAllData();
-
-      const toast = document.getElementById("last-sale-toast");
-      const tipTag = tipAmount > 0 ? ` + €${tipAmount.toFixed(2)} tip` : "";
-      document.getElementById("last-sale-toast-label").textContent = `✅ Receipt #${saleId} (€${netTotal.toFixed(2)}${tipTag}) saved!`;
-      document.getElementById("last-sale-receipt-btn").onclick = () => openTextReceipt(saleId);
-      toast.classList.remove("hidden");
     }
 
     // CUSTOM VISUAL & TEXTUAL RECEIPT GENERATION (Customer Sales)
@@ -1910,8 +1949,8 @@
               <span>Pfand Returned</span>
               <span>-€${parseFloat(sale.pfand_refunded_total).toFixed(2)}</span>
             </div>
-            <div class="flex justify-between items-center pt-2 mt-1 border-t-2 border-slate-300 text-base font-extrabold text-slate-900">
-              <span>NET TOTAL</span>
+            <div class="flex justify-between items-center pt-2 mt-1 border-t-2 border-slate-300 text-base font-extrabold ${net < 0 ? "text-orange-700" : "text-slate-900"}">
+              <span>${net < 0 ? "NET PAYOUT" : "NET TOTAL"}</span>
               <span>${net >= 0 ? "" : "-"}€${Math.abs(net).toFixed(2)}</span>
             </div>
           </div>
@@ -1983,7 +2022,7 @@
       lines.push(`Pfand Charged:      +€${parseFloat(sale.pfand_sold_total).toFixed(2)}`);
       lines.push(`Pfand Returned:     -€${parseFloat(sale.pfand_refunded_total).toFixed(2)}`);
       lines.push("========================================");
-      lines.push(`NET TOTAL:           ${net >= 0 ? "" : "-"}€${Math.abs(net).toFixed(2)}`);
+      lines.push(`${net < 0 ? "NET PAYOUT:" : "NET TOTAL: "}          ${net >= 0 ? "" : "-"}€${Math.abs(net).toFixed(2)}`);
       lines.push("========================================");
       lines.push("      Thank you for your visit!");
 
@@ -2028,7 +2067,7 @@
       setTimeout(() => { btn.textContent = "📋 Copy Text"; }, 2000);
     }
 
-    // SALES HISTORY & RECEIPT UNDO
+    // SALES HISTORY & ATOMIC RECEIPT UNDO
     function setHistoryFilter(filter) {
       state.historyFilter = filter;
       ["All", "Shop", "Private Order"].forEach(f => {
@@ -2119,13 +2158,13 @@
                 ${cust ? `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-semibold">👤 ${cust.name}</span>` : ""}
               </div>
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="font-extrabold text-base ${net >= 0 ? "text-slate-900" : "text-rose-600"}">
+                <span class="font-extrabold text-base ${net > 0 ? "text-emerald-700" : net < 0 ? "text-orange-700" : "text-slate-900"}">
                   ${net >= 0 ? "" : "-"}€${Math.abs(net).toFixed(2)}
                 </span>
                 <button onclick="openTextReceipt(${s.id})" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
                   📄 Receipt
                 </button>
-                <button onclick="undoSale(${s.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold">
+                <button id="btn-undo-${s.id}" onclick="undoSale(${s.id})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 disabled:opacity-50 text-rose-700 text-xs font-bold">
                   ↩️ Undo & Delete
                 </button>
               </div>
@@ -2182,66 +2221,25 @@
       const msg = `Undo and permanently delete Receipt #${saleId} (€${parseFloat(sale.net_total).toFixed(2)} via ${sale.payment_method})?\n\nThis will automatically:\n• Put sold items back into batch stock\n• Subtract returned Pfand from empty stock\n• Reverse the ${sale.payment_method} balance change (including any tip)\n• Remove any linked tip log entry\n• Revert customer loyalty stamp if applicable`;
       if (!confirm(msg)) return;
 
+      const undoBtn = document.getElementById(`btn-undo-${saleId}`);
+      if (undoBtn) {
+        undoBtn.disabled = true;
+        undoBtn.textContent = "⏳ Undoing...";
+      }
       setSyncStatus("Undoing...", "amber");
 
-      const items = (sale.details && sale.details.items) || [];
-      const pfandReturns = (sale.details && sale.details.pfand_returns) || {};
+      const { startIso, endIso } = getLocalDayBounds(sale.created_at);
+      const { error: undoErr } = await db.rpc("undo_sale", {
+        p_sale_id: saleId,
+        p_local_day_start: startIso,
+        p_local_day_end: endIso
+      });
 
-      for (const item of items) {
-        if (!item.batchId || !item.qty) continue;
-        const { data: batch } = await db.from("batches").select("id, quantity_remaining").eq("id", item.batchId).maybeSingle();
-        if (batch) {
-          await db.from("batches").update({ quantity_remaining: batch.quantity_remaining + item.qty }).eq("id", batch.id);
-        }
-      }
-
-      for (const [type, qty] of Object.entries(pfandReturns)) {
-        if (qty > 0) {
-          const { data: stockRow } = await db.from("pfand_stock").select("type, quantity").eq("type", type).maybeSingle();
-          if (stockRow) {
-            await db.from("pfand_stock").update({ quantity: Math.max(0, stockRow.quantity - qty) }).eq("type", type);
-          }
-        }
-      }
-
-      await db.from("ledger").delete().eq("reference_sale_id", saleId);
-      const { error: delErr } = await db.from("sales").delete().eq("id", saleId);
-      if (delErr) {
-        alert("Error deleting receipt: " + delErr.message);
-        await refreshAllData();
-        return;
-      }
-
-      if (sale.customer_id && items.length > 0) {
-        const { data: cust } = await db.from("customers").select("id, visit_count").eq("id", sale.customer_id).maybeSingle();
-        if (cust) {
-          const usedFreeReward = items.some(i => i.isFree);
-          if (usedFreeReward) {
-            await db.from("customers").update({ visit_count: 5 }).eq("id", cust.id);
-          } else if (sale.sale_type === "Private Order") {
-            const revertedCount = Math.max(0, cust.visit_count - 1);
-            await db.from("customers").update({ visit_count: revertedCount }).eq("id", cust.id);
-          } else {
-            const saleDayKey = getLocalDateKey(sale.created_at);
-            const { data: remainingCustSales } = await db
-              .from("sales")
-              .select("id, created_at, sale_type, details")
-              .eq("customer_id", sale.customer_id)
-              .order("created_at", { ascending: false })
-              .limit(30);
-
-            const stillHasShopPurchaseThatDay = (remainingCustSales || []).some(s =>
-              (s.sale_type || "Shop") === "Shop" &&
-              getLocalDateKey(s.created_at) === saleDayKey &&
-              Array.isArray(s.details?.items) &&
-              s.details.items.length > 0
-            );
-
-            if (!stillHasShopPurchaseThatDay) {
-              const revertedCount = Math.max(0, cust.visit_count - 1);
-              await db.from("customers").update({ visit_count: revertedCount }).eq("id", cust.id);
-            }
-          }
+      if (undoErr) {
+        alert("Error undoing receipt: " + undoErr.message);
+        if (undoBtn) {
+          undoBtn.disabled = false;
+          undoBtn.textContent = "↩️ Undo & Delete";
         }
       }
 
@@ -2469,7 +2467,6 @@
 
       await refreshAllData();
 
-      // Auto-select the newly uploaded receipt for subsequent items from the same shopping trip
       if (newlyUploadedReceiptId) {
         document.getElementById("restock-receipt-mode").value = "existing";
         toggleRestockReceiptMode();
