@@ -178,6 +178,48 @@
     </div>
   </div>
 
+  <!-- ISSUE VOUCHER / CREDIT NOTE MODAL -->
+  <div id="issue-voucher-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-3.5">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+        <h3 class="font-bold text-slate-800">🎟️ Issue Voucher / Credit Note</h3>
+        <button onclick="closeIssueVoucherModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Tiny Note / Reason *</label>
+        <input id="issue-voucher-note" type="text" placeholder="e.g. forgot to take change" onkeydown="if(event.key==='Enter') submitIssueVoucher()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        <div class="flex flex-wrap gap-1 mt-1.5">
+          <button type="button" onclick="setVoucherPreset('Forgot to take change')" class="px-2 py-0.5 rounded bg-violet-100 text-violet-800 text-[11px] font-semibold">Forgot change</button>
+          <button type="button" onclick="setVoucherPreset('Overpayment credit')" class="px-2 py-0.5 rounded bg-violet-100 text-violet-800 text-[11px] font-semibold">Overpayment</button>
+          <button type="button" onclick="setVoucherPreset('Store voucher')" class="px-2 py-0.5 rounded bg-violet-100 text-violet-800 text-[11px] font-semibold">Store voucher</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Value € (e.g. -0.15 or 0.15) *</label>
+          <input id="issue-voucher-amount" type="number" step="0.01" placeholder="-0.15" onkeydown="if(event.key==='Enter') submitIssueVoucher()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Customer (Optional)</label>
+          <select id="issue-voucher-customer" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs bg-white"></select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Also record extra cash/money received?</label>
+        <select id="issue-voucher-account" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white">
+          <option value="NONE">No ledger change (Credit Note only)</option>
+          <option value="Cash">+ Deposit into Cash (e.g. unclaimed change in box)</option>
+          <option value="Paypal">+ Deposit into Paypal</option>
+          <option value="Bank">+ Deposit into Bank</option>
+        </select>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeIssueVoucherModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600">Cancel</button>
+        <button id="btn-save-issue-voucher" onclick="submitIssueVoucher()" class="px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Issue Voucher</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MANAGE CUSTOMERS & STAMPS MODAL -->
   <div id="manage-customers-modal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl max-w-lg w-full p-5 shadow-2xl border border-slate-200 space-y-3">
@@ -224,7 +266,7 @@
       <div class="flex justify-between items-center border-b border-slate-100 pb-2">
         <div>
           <h3 id="edit-sale-title" class="font-bold text-slate-800">✏️ Edit Receipt</h3>
-          <p class="text-[11px] text-slate-500">Fix customer, item prices, loyalty/voucher rewards, or Pfand returns atomically.</p>
+          <p class="text-[11px] text-slate-500">Fix customer, item prices, loyalty/voucher rewards, or returned/donated Pfand atomically.</p>
         </div>
         <button onclick="closeEditSaleModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
       </div>
@@ -254,7 +296,14 @@
         <div class="text-xs font-bold text-slate-700">Line Items (Unit Price excl. Pfand & Reward Status)</div>
         <div id="edit-sale-items-list" class="space-y-2"></div>
       </div>
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="edit-sale-pfand-list"></div>
+      <div class="space-y-1.5">
+        <div class="text-xs font-bold text-slate-700">♻️ Returned Empty Pfand (Refunded)</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="edit-sale-pfand-list"></div>
+      </div>
+      <div class="space-y-1.5">
+        <div class="text-xs font-bold text-emerald-700">🎁 Donated Empty Pfand (Free to Shop)</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="edit-sale-donations-list"></div>
+      </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-2.5 rounded-lg bg-violet-50 border border-violet-300">
         <div>
           <label class="block text-xs font-bold text-violet-800 mb-1">🎟️ Voucher Discount (€)</label>
@@ -443,8 +492,8 @@
       <div id="product-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[450px] overflow-y-auto pr-1"></div>
       <div class="bg-white p-3.5 rounded-xl shadow-sm border border-slate-200">
         <div class="flex justify-between items-center mb-2.5">
-          <h2 class="font-bold text-sm text-slate-700">♻️ Empty Pfand Returned by Customer</h2>
-          <span class="text-xs text-slate-400">Deducted from bill</span>
+          <h2 class="font-bold text-sm text-slate-700">♻️ Empty Pfand (Return or Donate)</h2>
+          <span class="text-xs text-slate-400">Return = refund · Donate = free shop Pfand</span>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="pfand-return-controls"></div>
       </div>
@@ -485,13 +534,17 @@
           <p class="text-xs text-slate-400 text-center py-8">Cart is empty. Tap a batch button to add.</p>
         </div>
 
-        <div class="p-2.5 rounded-lg bg-violet-50 border border-violet-300">
+        <div class="p-2.5 rounded-lg bg-violet-50 border border-violet-300 space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <label for="voucher-discount" class="text-xs font-bold text-violet-800">🎟️ Gift Voucher (€)</label>
-            <div class="flex items-center gap-1.5">
-              <input id="voucher-note" type="text" placeholder="Code / note..." class="w-28 px-2 py-1 border border-slate-300 rounded text-xs" />
-              <input id="voucher-discount" type="number" step="0.01" min="0" placeholder="0.00" oninput="renderCart()" class="w-20 px-2 py-1 border border-slate-300 rounded text-sm text-right font-bold" />
-            </div>
+            <label for="voucher-discount" class="text-xs font-bold text-violet-800">🎟️ Voucher / Credit (€)</label>
+            <button type="button" onclick="openIssueVoucherModal()" class="px-2 py-0.5 rounded bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-bold">+ Issue Note</button>
+          </div>
+          <select id="issued-voucher-select" onchange="selectIssuedVoucher()" class="w-full px-2 py-1 border border-slate-300 rounded text-xs bg-white">
+            <option value="">Manual voucher or select issued note...</option>
+          </select>
+          <div class="flex items-center gap-1.5">
+            <input id="voucher-note" type="text" placeholder="Note / code..." class="flex-1 px-2 py-1 border border-slate-300 rounded text-xs" />
+            <input id="voucher-discount" type="number" step="0.01" placeholder="0.00" oninput="onManualVoucherInput()" class="w-20 px-2 py-1 border border-slate-300 rounded text-sm text-right font-bold" />
           </div>
         </div>
 
@@ -500,6 +553,7 @@
           <div class="flex justify-between text-slate-600"><span>Pfand Charged:</span><span id="sum-pfand-sold">+€0.00</span></div>
           <div id="sum-voucher-row" class="hidden flex justify-between text-violet-700 font-semibold"><span>🎟️ Voucher Discount:</span><span id="sum-voucher">-€0.00</span></div>
           <div class="flex justify-between text-emerald-700"><span>Pfand Returned:</span><span id="sum-pfand-ret">-€0.00</span></div>
+          <div id="sum-pfand-don-row" class="hidden flex justify-between text-emerald-700 font-semibold"><span>🎁 Donated Pfand (Free to Shop):</span><span id="sum-pfand-don">€0.00</span></div>
           <div id="sum-net-row" class="flex justify-between items-center text-lg font-extrabold text-slate-900 pt-2 mt-1 border-t border-slate-200 rounded-lg px-2 py-1.5 transition-colors">
             <span id="sum-net-label">NET TOTAL:</span><span id="sum-net">€0.00</span>
           </div>
@@ -765,6 +819,33 @@
     <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
       <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
         <div>
+          <h2 class="font-bold text-base text-slate-800">🎟️ Issued Vouchers & Tiny Credit Notes</h2>
+          <p class="text-xs text-slate-500">Unclaimed change notes & store credits ready to apply at checkout.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="vouchers-active-badge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-violet-100 text-violet-800">Active: €0.00</span>
+          <button id="btn-pfand-tab-issue-voucher" onclick="openIssueVoucherModal()" class="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">+ Issue Voucher</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 text-xs text-slate-500 uppercase">
+              <th class="py-2 px-2">Code & Note</th>
+              <th class="py-2 px-2">Customer</th>
+              <th class="py-2 px-2">Value</th>
+              <th class="py-2 px-2">Status</th>
+              <th class="py-2 px-2 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="vouchers-table-body" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+      <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+        <div>
           <h2 class="font-bold text-base text-slate-800">💝 Customer Tips Log (Separate from Product Revenue)</h2>
           <p id="tips-subtitle" class="text-xs text-slate-500">Click a linked receipt to jump straight to that sale in Sales History.</p>
         </div>
@@ -894,10 +975,11 @@
       role: "customer",
       accountBalances: { Cash: 0, Paypal: 0, Bank: 0 },
       publicMenu: [], products: [], batches: [], restockReceipts: [],
-      pfandRates: {}, pfandStock: [], customers: [], ledger: [], sales: [], tips: [],
+      pfandRates: {}, pfandStock: [], customers: [], ledger: [], sales: [], tips: [], vouchers: [],
       selectedCategory: "All", menuCategory: "All", historyFilter: "All", saleType: "Shop",
       cart: [],
-      pfandReturns: { "Single": 0, "Multi": 0, "Multi Mio/Cola": 0, "Crate": 0 }
+      pfandReturns: { "Single": 0, "Multi": 0, "Multi Mio/Cola": 0, "Crate": 0 },
+      pfandDonations: { "Single": 0, "Multi": 0, "Multi Mio/Cola": 0, "Crate": 0 }
     };
 
     const getProductThumbUrl = item => (item && item.image_url) ? item.image_url : DEFAULT_PRODUCT_IMAGE;
@@ -1002,6 +1084,8 @@
       document.getElementById("tab-history").classList.toggle("hidden", !isCashier);
       document.getElementById("cashier-stock-forms").classList.toggle("hidden", !isCashier);
       document.getElementById("cashier-expense-form").classList.toggle("hidden", !isCashier);
+      const issueVoucherTabBtn = document.getElementById("btn-pfand-tab-issue-voucher");
+      if (issueVoucherTabBtn) issueVoucherTabBtn.classList.toggle("hidden", !isCashier);
       document.getElementById("pfand-top-grid").className = isCashier ? "grid grid-cols-1 md:grid-cols-2 gap-4" : "grid grid-cols-1 gap-4";
       document.querySelectorAll(".cashier-only-col").forEach(el => el.classList.toggle("hidden", !isCashier));
       document.getElementById("batches-subtitle").textContent = isCashier
@@ -1086,12 +1170,13 @@
           db.from("ledger").select("*").order("created_at", { ascending: false }).limit(250),
           db.from("sales").select("*").order("created_at", { ascending: false }).limit(500),
           db.from("tips").select("*").order("created_at", { ascending: false }).limit(200),
-          db.from("restock_receipts").select("*").order("created_at", { ascending: false }).limit(40)
+          db.from("restock_receipts").select("*").order("created_at", { ascending: false }).limit(40),
+          db.from("vouchers").select("*").order("created_at", { ascending: false }).limit(100)
         ];
         if (state.role === "cashier") queries.push(db.from("customers").select("*").order("name", { ascending: true }));
 
         const results = await Promise.all(queries);
-        const [balRes, ratesRes, stockRes, prodRes, batchRes, ledgerRes, salesRes, tipsRes, receiptsRes, custRes] = results;
+        const [balRes, ratesRes, stockRes, prodRes, batchRes, ledgerRes, salesRes, tipsRes, receiptsRes, vouchersRes, custRes] = results;
 
         const totals = { Cash: 0, Paypal: 0, Bank: 0 };
         (balRes.data || []).forEach(r => { if (totals[r.account] !== undefined) totals[r.account] = parseFloat(r.balance) || 0; });
@@ -1106,6 +1191,7 @@
         state.sales = salesRes.data || [];
         state.tips = tipsRes.data || [];
         state.restockReceipts = receiptsRes.data || [];
+        state.vouchers = vouchersRes.data || [];
         if (custRes) state.customers = custRes.data || [];
 
         if (state.role === "cashier") {
@@ -1114,6 +1200,7 @@
           renderProductGrid();
           renderPfandReturnControls();
           renderCustomers();
+          renderIssuedVoucherDropdown();
           renderCart();
           renderSalesHistory();
           renderRestockDropdown();
@@ -1125,6 +1212,7 @@
         renderBatchesTable();
         renderProductsCatalogTable();
         renderPfandPool();
+        renderVouchersSection();
         renderTipsTable();
         renderLedgerTable();
         renderStatsTab();
@@ -1388,7 +1476,10 @@
     function clearCart() {
       state.cart = [];
       state.pfandReturns = { "Single": 0, "Multi": 0, "Multi Mio/Cola": 0, "Crate": 0 };
+      state.pfandDonations = { "Single": 0, "Multi": 0, "Multi Mio/Cola": 0, "Crate": 0 };
       ["tip-amount", "voucher-discount", "voucher-note"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+      const vSel = document.getElementById("issued-voucher-select");
+      if (vSel) vSel.value = "";
       renderPfandReturnControls();
       updateCustomerBanner();
       if (state.role === "cashier") renderProductGrid();
@@ -1405,9 +1496,18 @@
             <span class="font-bold text-sm w-5 text-center">${state.pfandReturns[t]}</span>
             <button onclick="adjustPfandReturn('${t}', 1)" class="w-7 h-7 rounded bg-emerald-600 text-white font-bold">+</button>
           </div>
+          <div class="mt-2 pt-1.5 border-t border-slate-200/80 w-full flex items-center justify-between px-0.5">
+            <span class="text-[10px] font-bold text-emerald-700">🎁 Donate</span>
+            <div class="flex items-center gap-1">
+              <button onclick="adjustPfandDonation('${t}', -1)" class="w-5 h-5 rounded bg-white border border-slate-300 font-bold text-xs text-slate-700">-</button>
+              <span class="font-bold text-xs w-4 text-center text-emerald-700">${state.pfandDonations[t] || 0}</span>
+              <button onclick="adjustPfandDonation('${t}', 1)" class="w-5 h-5 rounded bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold text-xs">+</button>
+            </div>
+          </div>
         </div>`).join("");
     }
     function adjustPfandReturn(type, delta) { state.pfandReturns[type] = Math.max(0, state.pfandReturns[type] + delta); renderPfandReturnControls(); renderCart(); }
+    function adjustPfandDonation(type, delta) { state.pfandDonations[type] = Math.max(0, (state.pfandDonations[type] || 0) + delta); renderPfandReturnControls(); renderCart(); }
 
     function getLocalDateKey(dateInput = new Date()) {
       const d = new Date(dateInput);
@@ -1648,12 +1748,16 @@
         }).join("");
       }
 
-      let itemsTotal = 0, pfandSold = 0, pfandRefunded = 0;
+      let itemsTotal = 0, pfandSold = 0, pfandRefunded = 0, pfandDonatedVal = 0, pfandDonatedQty = 0;
       state.cart.forEach(i => { if (!i.isFree && !i.isVoucherFree) { itemsTotal += i.unitPrice * i.qty; pfandSold += i.pfandUnit * i.qty; } });
       Object.entries(state.pfandReturns).forEach(([type, qty]) => { pfandRefunded += qty * (state.pfandRates[type] || 0); });
+      Object.entries(state.pfandDonations || {}).forEach(([type, qty]) => {
+        pfandDonatedQty += qty;
+        pfandDonatedVal += qty * (state.pfandRates[type] || 0);
+      });
 
       const grossCharge = parseFloat((itemsTotal + pfandSold).toFixed(2));
-      const rawVoucher = Math.max(0, parseFloat(document.getElementById("voucher-discount")?.value) || 0);
+      const rawVoucher = Math.abs(parseFloat(document.getElementById("voucher-discount")?.value) || 0);
       const voucherApplied = parseFloat(Math.min(rawVoucher, grossCharge).toFixed(2));
       const netTotal = parseFloat((grossCharge - voucherApplied - pfandRefunded).toFixed(2));
       const tipVal = Math.max(0, parseFloat(document.getElementById("tip-amount")?.value) || 0);
@@ -1661,6 +1765,14 @@
       document.getElementById("sum-items").textContent = `€${itemsTotal.toFixed(2)}`;
       document.getElementById("sum-pfand-sold").textContent = `+€${pfandSold.toFixed(2)}`;
       document.getElementById("sum-pfand-ret").textContent = `-€${pfandRefunded.toFixed(2)}`;
+
+      const donRow = document.getElementById("sum-pfand-don-row");
+      if (pfandDonatedQty > 0) {
+        document.getElementById("sum-pfand-don").textContent = `${pfandDonatedQty}x (€${pfandDonatedVal.toFixed(2)} value, €0.00 refund)`;
+        donRow.classList.remove("hidden");
+      } else {
+        donRow.classList.add("hidden");
+      }
 
       const voucherRow = document.getElementById("sum-voucher-row");
       if (voucherApplied > 0) {
@@ -1705,14 +1817,18 @@
     async function completeSale(paymentMethod) {
       if (isCheckingOut) return;
       const hasReturnedPfand = Object.values(state.pfandReturns).some(q => q > 0);
+      const hasDonatedPfand = Object.values(state.pfandDonations || {}).some(q => q > 0);
       const rawTip = parseFloat(document.getElementById("tip-amount")?.value) || 0;
       const tipAmount = rawTip > 0 ? parseFloat(rawTip.toFixed(2)) : 0;
-      const rawVoucher = parseFloat(document.getElementById("voucher-discount")?.value) || 0;
-      const voucherDiscount = rawVoucher > 0 ? parseFloat(rawVoucher.toFixed(2)) : 0;
+      const voucherDiscount = parseFloat(Math.abs(parseFloat(document.getElementById("voucher-discount")?.value) || 0).toFixed(2));
       const voucherNote = (document.getElementById("voucher-note")?.value || "").trim();
+      const selectedVoucherId = parseInt(document.getElementById("issued-voucher-select")?.value) || null;
 
-      if (rawTip < 0 || rawVoucher < 0) { alert("Tip and voucher amounts cannot be negative."); return; }
-      if (state.cart.length === 0 && !hasReturnedPfand) { alert("Nothing in cart or Pfand returns to process."); return; }
+      if (rawTip < 0) { alert("Tip amount cannot be negative."); return; }
+      if (state.cart.length === 0 && !hasReturnedPfand && !hasDonatedPfand) {
+        alert("Nothing in cart, Pfand returns, or Pfand donations to process.");
+        return;
+      }
 
       isCheckingOut = true;
       setPayButtonsLocked(true, paymentMethod);
@@ -1726,7 +1842,8 @@
           p_customer_id: custId, p_payment_method: paymentMethod, p_sale_type: state.saleType,
           p_items: state.cart, p_pfand_returns: state.pfandReturns, p_tip_amount: tipAmount,
           p_local_day_start: startIso, p_local_day_end: endIso,
-          p_voucher_discount: voucherDiscount, p_voucher_note: voucherNote
+          p_voucher_discount: voucherDiscount, p_voucher_note: voucherNote,
+          p_pfand_donations: state.pfandDonations, p_voucher_id: selectedVoucherId
         });
 
         if (rpcErr) { alert("Checkout failed: " + rpcErr.message); await refreshAllData(); return; }
@@ -1757,6 +1874,7 @@
       const cust = state.customers.find(c => c.id === sale.customer_id);
       const items = (sale.details && sale.details.items) || [];
       const pfandReturns = (sale.details && sale.details.pfand_returns) || {};
+      const pfandDonations = (sale.details && sale.details.pfand_donations) || {};
       const voucherDiscount = parseFloat(sale.details?.voucher_discount) || 0;
       const voucherNote = sale.details?.voucher_note || "";
       const net = parseFloat(sale.net_total);
@@ -1790,6 +1908,16 @@
           }).join("")}
         </div>`;
 
+      const donatedEntries = Object.entries(pfandDonations).filter(([_, qty]) => qty > 0);
+      const donationsBlock = donatedEntries.length === 0 ? "" : `
+        <div class="pt-2 border-t border-dashed border-slate-200 space-y-1">
+          <div class="text-[11px] font-bold uppercase text-emerald-700">🎁 Donated Empty Pfand (Free to Shop)</div>
+          ${donatedEntries.map(([type, qty]) => {
+            const rate = state.pfandRates[type] || 0;
+            return `<div class="flex justify-between text-xs text-emerald-700"><span>${qty}x ${type} (€${(qty * rate).toFixed(2)} value)</span><span class="font-semibold">€0.00</span></div>`;
+          }).join("")}
+        </div>`;
+
       const voucherLineHtml = voucherDiscount > 0 ? `<div class="flex justify-between text-violet-700 font-semibold"><span>🎟️ Gift Voucher${voucherNote ? ` (${voucherNote})` : ""}</span><span>-€${voucherDiscount.toFixed(2)}</span></div>` : "";
 
       return `
@@ -1806,6 +1934,7 @@
           </div>
           <div class="space-y-0.5">${itemsRows}</div>
           ${returnsBlock}
+          ${donationsBlock}
           <div class="pt-2 border-t border-slate-300 space-y-1 text-xs">
             <div class="flex justify-between text-slate-600"><span>Items Subtotal</span><span>€${parseFloat(sale.items_total).toFixed(2)}</span></div>
             <div class="flex justify-between text-slate-600"><span>Pfand Charged</span><span>+€${parseFloat(sale.pfand_sold_total).toFixed(2)}</span></div>
@@ -1824,6 +1953,7 @@
       const cust = state.customers.find(c => c.id === sale.customer_id);
       const items = (sale.details && sale.details.items) || [];
       const pfandReturns = (sale.details && sale.details.pfand_returns) || {};
+      const pfandDonations = (sale.details && sale.details.pfand_donations) || {};
       const voucherDiscount = parseFloat(sale.details?.voucher_discount) || 0;
       const voucherNote = sale.details?.voucher_note || "";
 
@@ -1849,6 +1979,12 @@
       if (returnedEntries.length > 0) {
         lines.push("----------------------------------------", "Returned Empty Pfand:");
         returnedEntries.forEach(([type, qty]) => lines.push(`- ${qty}x ${type}: -€${(qty * (state.pfandRates[type] || 0)).toFixed(2)}`));
+      }
+
+      const donatedEntries = Object.entries(pfandDonations).filter(([_, qty]) => qty > 0);
+      if (donatedEntries.length > 0) {
+        lines.push("----------------------------------------", "Donated Empty Pfand (Free to Shop):");
+        donatedEntries.forEach(([type, qty]) => lines.push(`- ${qty}x ${type} (€${(qty * (state.pfandRates[type] || 0)).toFixed(2)} value): €0.00`));
       }
 
       const net = parseFloat(sale.net_total);
@@ -1914,6 +2050,7 @@
         const cust = state.customers.find(c => c.id === s.customer_id);
         const items = (s.details && s.details.items) || [];
         const pfandReturns = (s.details && s.details.pfand_returns) || {};
+        const pfandDonations = (s.details && s.details.pfand_donations) || {};
         const voucherDiscount = parseFloat(s.details?.voucher_discount) || 0;
         const voucherNote = s.details?.voucher_note || "";
         const net = parseFloat(s.net_total);
@@ -1936,6 +2073,9 @@
         const pfandLines = Object.entries(pfandReturns).filter(([_, qty]) => qty > 0).map(([type, qty]) =>
           `<div class="flex justify-between text-xs py-0.5 text-emerald-700"><span>♻️ Returned Pfand: <strong>${qty}x</strong> ${type}</span><span>-€${(qty * (state.pfandRates[type] || 0)).toFixed(2)}</span></div>`
         ).join("");
+        const donatedPfandLines = Object.entries(pfandDonations).filter(([_, qty]) => qty > 0).map(([type, qty]) =>
+          `<div class="flex justify-between text-xs py-0.5 text-emerald-700"><span>🎁 Donated Pfand: <strong>${qty}x</strong> ${type} (€${(qty * (state.pfandRates[type] || 0)).toFixed(2)} value)</span><span>€0.00</span></div>`
+        ).join("");
 
         return `
           <div id="sale-card-${s.id}" class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-2.5 transition-all">
@@ -1955,9 +2095,10 @@
               </div>
             </div>
             <div class="space-y-0.5">
-              ${itemLines || `<div class="text-xs text-slate-400 italic">Pfand-only transaction (no items purchased)</div>`}
+              ${itemLines || `<div class="text-xs text-slate-400 italic">Pfand-only transaction</div>`}
               ${voucherLine}
               ${pfandLines}
+              ${donatedPfandLines}
             </div>
           </div>`;
       }).join("");
@@ -1976,6 +2117,12 @@
           "Multi": sale.details?.pfand_returns?.["Multi"] || 0,
           "Multi Mio/Cola": sale.details?.pfand_returns?.["Multi Mio/Cola"] || 0,
           "Crate": sale.details?.pfand_returns?.["Crate"] || 0
+        },
+        pfandDonations: {
+          "Single": sale.details?.pfand_donations?.["Single"] || 0,
+          "Multi": sale.details?.pfand_donations?.["Multi"] || 0,
+          "Multi Mio/Cola": sale.details?.pfand_donations?.["Multi Mio/Cola"] || 0,
+          "Crate": sale.details?.pfand_donations?.["Crate"] || 0
         }
       };
 
@@ -2047,10 +2194,16 @@
 
     function renderEditSalePfandList() {
       if (!editingSaleDraft) return;
-      document.getElementById("edit-sale-pfand-list").innerHTML = ["Single", "Multi", "Multi Mio/Cola", "Crate"].map(t => `
+      const types = ["Single", "Multi", "Multi Mio/Cola", "Crate"];
+      document.getElementById("edit-sale-pfand-list").innerHTML = types.map(t => `
         <div class="p-2 rounded bg-slate-50 border border-slate-200">
           <div class="text-[11px] font-bold text-slate-700 truncate">${t}</div>
           <input type="number" min="0" value="${editingSaleDraft.pfandReturns[t] || 0}" onchange="editingSaleDraft.pfandReturns['${t}'] = Math.max(0, parseInt(this.value) || 0)" class="mt-1 w-full px-2 py-1 border border-slate-300 rounded text-xs font-bold text-center" />
+        </div>`).join("");
+      document.getElementById("edit-sale-donations-list").innerHTML = types.map(t => `
+        <div class="p-2 rounded bg-emerald-50 border border-emerald-300">
+          <div class="text-[11px] font-bold text-emerald-800 truncate">${t}</div>
+          <input type="number" min="0" value="${editingSaleDraft.pfandDonations[t] || 0}" onchange="editingSaleDraft.pfandDonations['${t}'] = Math.max(0, parseInt(this.value) || 0)" class="mt-1 w-full px-2 py-1 border border-slate-300 rounded text-xs font-bold text-center" />
         </div>`).join("");
     }
 
@@ -2060,7 +2213,7 @@
       const custId = parseInt(document.getElementById("edit-sale-customer").value) || null;
       const paymentMethod = document.getElementById("edit-sale-payment").value;
       const saleType = document.getElementById("edit-sale-type").value;
-      const voucherDiscount = Math.max(0, parseFloat(document.getElementById("edit-sale-voucher-amt").value) || 0);
+      const voucherDiscount = Math.abs(parseFloat(document.getElementById("edit-sale-voucher-amt").value) || 0);
       const voucherNote = document.getElementById("edit-sale-voucher-note").value.trim();
       const adjustStamps = document.getElementById("edit-sale-adjust-stamps").checked;
       const activeItems = editingSaleDraft.items.filter(i => i.qty > 0);
@@ -2073,7 +2226,8 @@
         p_sale_id: saleId, p_customer_id: custId, p_payment_method: paymentMethod, p_sale_type: saleType,
         p_items: activeItems, p_pfand_returns: editingSaleDraft.pfandReturns,
         p_voucher_discount: parseFloat(voucherDiscount.toFixed(2)), p_voucher_note: voucherNote,
-        p_adjust_stamps: adjustStamps, p_local_day_start: startIso, p_local_day_end: endIso
+        p_adjust_stamps: adjustStamps, p_local_day_start: startIso, p_local_day_end: endIso,
+        p_pfand_donations: editingSaleDraft.pfandDonations
       });
 
       btn.disabled = false; btn.textContent = "Save Receipt Changes";
@@ -2111,7 +2265,7 @@
     async function undoSale(saleId) {
       const sale = state.sales.find(s => s.id === saleId);
       if (!sale) return;
-      const msg = `Undo and permanently delete Receipt #${saleId} (€${parseFloat(sale.net_total).toFixed(2)} via ${sale.payment_method})?\n\nThis will automatically:\n• Put sold items back into batch stock\n• Subtract returned Pfand from empty stock\n• Reverse the ${sale.payment_method} balance change (including any tip)\n• Remove any linked tip log entry\n• Revert customer loyalty stamp if applicable`;
+      const msg = `Undo and permanently delete Receipt #${saleId} (€${parseFloat(sale.net_total).toFixed(2)} via ${sale.payment_method})?\n\nThis will automatically:\n• Put sold items back into batch stock\n• Subtract returned & donated Pfand from empty stock\n• Reactivate any redeemed voucher\n• Reverse the ${sale.payment_method} balance change (including any tip)\n• Revert customer loyalty stamp if applicable`;
       if (!confirm(msg)) return;
 
       const undoBtn = document.getElementById(`btn-undo-${saleId}`);
@@ -2570,7 +2724,7 @@
       await refreshAllData();
     }
 
-    // PFAND POOL, TIPS LOG & LEDGER
+    // PFAND POOL, VOUCHERS, TIPS LOG & LEDGER
     function renderPfandPool() {
       const isCashier = state.role === "cashier";
       let totalVal = 0;
@@ -2620,6 +2774,147 @@
       await db.from("ledger").insert([{ account, amount: sign * rawAmt, reason }]);
       document.getElementById("exp-amount").value = "";
       document.getElementById("exp-reason").value = "";
+      await refreshAllData();
+    }
+
+    // VOUCHERS & CREDIT NOTES
+    function openIssueVoucherModal() {
+      document.getElementById("issue-voucher-note").value = "";
+      document.getElementById("issue-voucher-amount").value = "";
+      document.getElementById("issue-voucher-account").value = "NONE";
+      const custSel = document.getElementById("issue-voucher-customer");
+      const currentRegisterCust = document.getElementById("customer-select")?.value || "";
+      custSel.innerHTML = `<option value="">Any / Walk-in</option>` + state.customers.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+      custSel.value = currentRegisterCust;
+      document.getElementById("issue-voucher-modal").classList.remove("hidden");
+      setTimeout(() => document.getElementById("issue-voucher-note").focus(), 40);
+    }
+    function closeIssueVoucherModal() { document.getElementById("issue-voucher-modal").classList.add("hidden"); }
+    function setVoucherPreset(text) { document.getElementById("issue-voucher-note").value = text; }
+
+    async function submitIssueVoucher() {
+      const note = document.getElementById("issue-voucher-note").value.trim();
+      const rawVal = parseFloat(document.getElementById("issue-voucher-amount").value);
+      const amount = Math.abs(rawVal);
+      const customer_id = parseInt(document.getElementById("issue-voucher-customer").value) || null;
+      const issued_account = document.getElementById("issue-voucher-account").value;
+
+      if (!note) { alert("Please enter a short note (e.g. 'forgot to take change')."); return; }
+      if (isNaN(amount) || amount <= 0) { alert("Please enter a valid non-zero amount (e.g. -0.15 or 0.15)."); return; }
+
+      const btn = document.getElementById("btn-save-issue-voucher");
+      btn.disabled = true; btn.textContent = "Issuing...";
+      const code = "V-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+
+      const { error } = await db.from("vouchers").insert([{
+        code, note, amount: parseFloat(amount.toFixed(2)), customer_id,
+        status: "active", issued_account: issued_account === "NONE" ? null : issued_account
+      }]);
+
+      btn.disabled = false; btn.textContent = "Issue Voucher";
+      if (error) { alert("Error issuing voucher: " + error.message); return; }
+
+      if (issued_account !== "NONE") {
+        const cust = state.customers.find(c => c.id === customer_id);
+        await db.from("ledger").insert([{
+          account: issued_account,
+          amount: parseFloat(amount.toFixed(2)),
+          reason: `Voucher Issued [${code}${cust ? ` · ${cust.name}` : ""}]: ${note}`
+        }]);
+      }
+
+      closeIssueVoucherModal();
+      await refreshAllData();
+    }
+
+    function renderIssuedVoucherDropdown() {
+      const sel = document.getElementById("issued-voucher-select");
+      if (!sel) return;
+      const active = state.vouchers.filter(v => v.status === "active");
+      const prev = sel.value;
+      sel.innerHTML = `<option value="">Manual voucher or select issued note (${active.length} active)...</option>` +
+        active.map(v => {
+          const cust = state.customers.find(c => c.id === v.customer_id);
+          return `<option value="${v.id}">${v.code} · -€${parseFloat(v.amount).toFixed(2)} — "${v.note}"${cust ? ` (${cust.name})` : ""}</option>`;
+        }).join("");
+      if (prev && active.some(v => String(v.id) === String(prev))) sel.value = prev;
+    }
+
+    function selectIssuedVoucher() {
+      const vid = parseInt(document.getElementById("issued-voucher-select").value);
+      const v = state.vouchers.find(x => x.id === vid);
+      if (v) {
+        document.getElementById("voucher-discount").value = parseFloat(v.amount).toFixed(2);
+        document.getElementById("voucher-note").value = `${v.code}: ${v.note}`;
+        if (v.customer_id && !document.getElementById("customer-select").value) {
+          document.getElementById("customer-select").value = String(v.customer_id);
+          updateCustomerBanner();
+          return;
+        }
+      }
+      renderCart();
+    }
+
+    function onManualVoucherInput() {
+      const sel = document.getElementById("issued-voucher-select");
+      if (sel && sel.value) sel.value = "";
+      renderCart();
+    }
+
+    function renderVouchersSection() {
+      const isCashier = state.role === "cashier";
+      const activeVouchers = state.vouchers.filter(v => v.status === "active");
+      const activeSum = activeVouchers.reduce((s, v) => s + parseFloat(v.amount || 0), 0);
+      const badge = document.getElementById("vouchers-active-badge");
+      if (badge) badge.textContent = `Active (${activeVouchers.length}): €${activeSum.toFixed(2)}`;
+
+      const tbody = document.getElementById("vouchers-table-body");
+      if (!tbody) return;
+      if (state.vouchers.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-xs text-slate-400">No vouchers or credit notes issued yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = state.vouchers.slice(0, 40).map(v => {
+        const cust = state.customers.find(c => c.id === v.customer_id);
+        const statusBadge = v.status === "active"
+          ? `<span class="px-2 py-0.5 rounded bg-violet-100 text-violet-800 text-[11px] font-bold">Active</span>`
+          : v.status === "redeemed"
+            ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-bold">Redeemed${v.redeemed_sale_id ? ` (#${v.redeemed_sale_id})` : ""}</span>`
+            : `<span class="px-2 py-0.5 rounded bg-slate-200 text-slate-600 text-[11px] font-bold">Void</span>`;
+
+        return `
+          <tr>
+            <td class="py-2 px-2 text-xs">
+              <span class="font-extrabold text-violet-700">${v.code}</span> — <span class="text-slate-800 font-medium">${v.note}</span>
+            </td>
+            <td class="py-2 px-2 text-xs text-slate-500">${cust ? cust.name : "Any / Walk-in"}</td>
+            <td class="py-2 px-2 font-extrabold text-xs text-violet-700">-€${parseFloat(v.amount).toFixed(2)}</td>
+            <td class="py-2 px-2">${statusBadge}</td>
+            <td class="py-2 px-2 text-right space-x-1">
+              <button onclick="copyVoucherTinyNote(${v.id})" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">📋 Copy</button>
+              ${isCashier && v.status === "active" ? `<button onclick="voidVoucherRecord(${v.id})" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold">Void</button>` : ""}
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    async function copyVoucherTinyNote(voucherId) {
+      const v = state.vouchers.find(x => x.id === voucherId);
+      if (!v) return;
+      const cust = state.customers.find(c => c.id === v.customer_id);
+      const tinyText = `🎟️ Getränkekeller Credit [${v.code}]: -€${parseFloat(v.amount).toFixed(2)} — "${v.note}"${cust ? ` (${cust.name})` : ""}`;
+      try { await navigator.clipboard.writeText(tinyText); } catch (_) {
+        const ta = document.createElement("textarea"); ta.value = tinyText; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+      }
+      alert("Copied voucher note:\n" + tinyText);
+    }
+
+    async function voidVoucherRecord(voucherId) {
+      const v = state.vouchers.find(x => x.id === voucherId);
+      if (!v || !confirm(`Void voucher ${v.code} (-€${parseFloat(v.amount).toFixed(2)} — "${v.note}")?`)) return;
+      const { error } = await db.from("vouchers").update({ status: "void" }).eq("id", voucherId);
+      if (error) { alert(error.message); return; }
       await refreshAllData();
     }
 
